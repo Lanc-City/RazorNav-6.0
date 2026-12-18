@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- Android Auto: the turn card and lists, and drawing Kite's map on the car's screen. -->
+    <!-- Android Auto: the turn card and lists, and drawing RazorNav's map on the car's screen. -->
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
     <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
 
@@ -24,7 +24,7 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
-        <!-- Which other apps open a web link, so Kite's own map-link handling never takes one back. -->
+        <!-- Which other apps open a web link, so RazorNav's own map-link handling never takes one back. -->
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
@@ -33,7 +33,7 @@
     </queries>
 
     <application
-        android:name=".KiteApp"
+        android:name=".RazorNavApp"
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -41,7 +41,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Kite"
+        android:theme="@style/Theme.RazorNav"
         android:enableOnBackInvokedCallback="true">
 
         <activity
@@ -78,7 +78,7 @@
                 <data android:host="www.waze.com" />
                 <data android:host="maps.apple.com" />
             </intent-filter>
-            <!-- Google's full map links, including the ones Kite shares itself (www.google.com/maps/...). -->
+            <!-- Google's full map links, including the ones RazorNav shares itself (www.google.com/maps/...). -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -100,12 +100,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <!-- Kite on the car's screen (Android Auto). Not from Google Play, so Android Auto shows it
+        <!-- RazorNav on the car's screen (Android Auto). Not from Google Play, so Android Auto shows it
              only with "Unknown sources" on in its developer settings. -->
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
         <service
-            android:name="app.kite.car.KiteCarService"
+            android:name="com.example.razornav.car.RazorNavCarService"
             android:label="@string/car_service_label"
             android:exported="true">
             <intent-filter>

@@ -5,10 +5,10 @@
      downloaded offline maps, which are far too big for a backup and can be downloaded again. -->
 <full-backup-content>
     <exclude domain="sharedpref" path="secrets.xml" />
-    <exclude domain="sharedpref" path="kite.xml" />
-    <exclude domain="file" path="kite-map.db" />
-    <exclude domain="file" path="kite-map.db-journal" />
-    <exclude domain="file" path="kite-map.db-wal" />
-    <exclude domain="file" path="kite-map.db-shm" />
+    <exclude domain="sharedpref" path="razornav.xml" />
+    <exclude domain="file" path="razornav-map.db" />
+    <exclude domain="file" path="razornav-map.db-journal" />
+    <exclude domain="file" path="razornav-map.db-wal" />
+    <exclude domain="file" path="razornav-map.db-shm" />
     <exclude domain="file" path="offline-style.json" />
 </full-backup-content>

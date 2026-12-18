@@ -5,19 +5,19 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val kiteVersion = (project.findProperty("appVersionName") as String?) ?: "0.8.14"
-val kiteCode = kiteVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
+val razornavVersion = (project.findProperty("appVersionName") as String?) ?: "0.8.14"
+val razornavCode = razornavVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { (it.getOrElse(0) { 0 } * 10000) + (it.getOrElse(1) { 0 } * 100) + it.getOrElse(2) { 0 } }
 
 android {
-    namespace = "app.kite"
+    namespace = "com.example.razornav"
     compileSdk = 37
 
     defaultConfig {
         applicationId = "com.example.razornav"
         minSdk = 26
         targetSdk = 35
-        versionCode = kiteCode
-        versionName = kiteVersion
+        versionCode = razornavCode
+        versionName = razornavVersion
         vectorDrawables { useSupportLibrary = true }
     }
 

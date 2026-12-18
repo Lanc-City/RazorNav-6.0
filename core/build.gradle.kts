@@ -7,7 +7,7 @@ kotlin {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
         testRuns["test"].executionTask.configure {
             useJUnit()
-            systemProperty("kite.live", providers.gradleProperty("live").isPresent.toString())
+            systemProperty("razornav.live", providers.gradleProperty("live").isPresent.toString())
             testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
         }
     }
