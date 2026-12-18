@@ -123,9 +123,15 @@ fun BrowseOverlay(model: AppModel) {
             }
             Spacer(Modifier.weight(1f))
             if (sheetH < full * 0.6f) {
-                Row(Modifier.fillMaxWidth().padding(bottom = if (hasSheet) (sheetH - navBottom).coerceAtLeast(0.dp) + 14.dp else navBottom + 92.dp),
+                Row(Modifier.fillMaxWidth().padding(bottom = if (hasSheet) (sheetH - navBottom).coerceAtLeast(0.dp) + 14.dp else navBottom + 16.dp),
                     verticalAlignment = Alignment.Bottom) {
-                    if (idle) WazeMapChips(model)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val loc = model.location.last
+                        val speedMps = loc?.speed?.takeIf { it >= 0 } ?: 0.0
+                        val limitKmh = model.cruise?.limitKmh
+                        SpeedBadge(speedMps, limitKmh)
+                        if (idle) WazeMapChips(model)
+                    }
                     Spacer(Modifier.weight(1f))
                     LocateButton(model)
                 }
@@ -148,9 +154,7 @@ fun BrowseOverlay(model: AppModel) {
             }
         }
 
-        AnimatedVisibility(idle, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(220)), exit = fadeOut(tween(120))) {
-            KiteDock(model, showing = idle)
-        }
+
 
         Column((if (wide) Modifier.width(minOf(460.dp, maxWidth * 0.6f)) else Modifier.fillMaxWidth()).statusBarsPadding().windowInsetsPadding(sides)
             .padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -278,34 +282,30 @@ fun SearchBar(model: AppModel, focused: Boolean, onFocus: (Boolean) -> Unit, unf
                 Box(Modifier.size(48.dp).clip(CircleShape).tap { model.clearSearch(); unfocus() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, "Clear search", tint = primaryText, modifier = Modifier.size(22.dp))
                 }
-            // Smart mode: the words get the room, so the microphone steps aside.
-            model.smartMode -> {}
-            else -> Box(Modifier.size(48.dp).clip(CircleShape).tap {
-                unfocus()
-                // Phones without Google (like GrapheneOS) may have no speech service at all: say so plainly.
-                if (listening) { Dictation.stop(); listening = false }
-                else if (!Dictation.available()) {
-                    model.notice = if (isIos) "Voice search isn't available right now. Type where you're going instead."
-                        else "Voice search needs a speech app on this phone. Type where you're going instead."
-                } else {
-                    listening = true
-                    Dictation.listen { text ->
-                        listening = false
-                        if (!text.isNullOrBlank()) { model.query = text; model.search(text) }
+            else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(Modifier.size(40.dp).clip(CircleShape).tap {
+                    unfocus()
+                    if (listening) { Dictation.stop(); listening = false }
+                    else if (!Dictation.available()) {
+                        model.notice = if (isIos) "Voice search isn't available right now. Type where you're going instead."
+                            else "Voice search needs a speech app on this phone. Type where you're going instead."
+                    } else {
+                        listening = true
+                        Dictation.listen { text ->
+                            listening = false
+                            if (!text.isNullOrBlank()) { model.query = text; model.search(text) }
+                        }
                     }
+                }, contentAlignment = Alignment.Center) {
+                    Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Mic, if (listening) "Stop listening" else "Search by voice",
+                        tint = if (listening) Vela.accent(dark) else primaryText, modifier = Modifier.size(22.dp))
                 }
-            }, contentAlignment = Alignment.Center) {
-                Icon(if (listening) Icons.Filled.Stop else Icons.Filled.Mic, if (listening) "Stop listening" else "Search by voice",
-                    tint = if (listening) Vela.accent(dark) else primaryText, modifier = Modifier.size(24.dp))
-            }
-        }
-        // Smart search's own button, so it's easy to find (like Google Maps' Ask). Hidden while a search is showing.
-        val bare = model.results.isEmpty() && model.selected == null && !model.searching
-        if (AppSettings.smartFind && bare && (model.query.isEmpty() || model.smartMode)) SmartPill(model.smartMode) {
-            when {
-                !model.smartMode -> { model.smartMode = true; onFocus(true) }
-                model.query.isNotBlank() -> { val q = model.query; unfocus(); model.smartSearch(q) }
-                else -> { model.smartMode = false }
+                Box(Modifier.size(40.dp).clip(CircleShape).tap { model.tab = AppTab.SAVED }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.BookmarkBorder, "Saved places", tint = primaryText, modifier = Modifier.size(22.dp))
+                }
+                Box(Modifier.size(40.dp).clip(CircleShape).tap { model.tab = AppTab.SETTINGS }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Settings, "Settings", tint = primaryText, modifier = Modifier.size(22.dp))
+                }
             }
         }
     }

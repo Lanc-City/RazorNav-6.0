@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Map
@@ -102,64 +103,83 @@ fun SavedPage(model: AppModel) {
 
     if (model.showDrives) { DrivesPage(model); return }
     Box(Modifier.fillMaxSize().background(Vela.ground(dark))) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 140.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Saved", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = primaryText, modifier = Modifier.padding(horizontal = 4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MineTile(model, Icons.Filled.Home, Vela.routeBlue, "Home", s.home, PickKind.HOME, ::go, ::distance) {
-                    val was = s.home ?: return@MineTile
-                    model.setHome(null); undo = "Home removed" to { model.setHome(was); model.notice = null }
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IconButton(
+                    onClick = { model.tab = AppTab.MAP },
+                    modifier = Modifier.testTag("saved_back_button")
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back to map",
+                        tint = primaryText,
+                        modifier = Modifier.size(26.dp)
+                    )
                 }
-                MineTile(model, Icons.Filled.Work, hex(0x8B5CF6), "Work", s.work, PickKind.WORK, ::go, ::distance) {
-                    val was = s.work ?: return@MineTile
-                    model.setWork(null); undo = "Work removed" to { model.setWork(was); model.notice = null }
-                }
+                Text("Saved", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = primaryText)
             }
-            s.parking?.let { car ->
-                Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
-                    SavedRow(car, Icons.Filled.LocalParking, Vela.routeBlue, distance(car), null, ::show, ::go)
-                }
-            }
-            // My drives: only once there is one, so a new RazorNav's Saved page stays as clean as before.
-            val drives = DriveLog.all
-            if (drives.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))
-                    .border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp)).tap { model.showDrives = true }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(Modifier.size(46.dp).clip(CircleShape).background(Vela.tonal(dark)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.History, null, tint = Vela.onTonal(dark), modifier = Modifier.size(24.dp))
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MineTile(model, Icons.Filled.Home, Vela.routeBlue, "Home", s.home, PickKind.HOME, ::go, ::distance) {
+                        val was = s.home ?: return@MineTile
+                        model.setHome(null); undo = "Home removed" to { model.setHome(was); model.notice = null }
                     }
-                    Column(Modifier.weight(1f)) {
-                        Text("My drives", fontSize = KType.body, fontWeight = FontWeight.Bold, color = primaryText)
-                        Text("${drives.size} ${if (drives.size == 1) "trip" else "trips"}, ${Fmt.distance(drives.sumOf { it.meters })} in all", fontSize = KType.subheadline, color = Vela.muted(dark))
-                    }
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Vela.muted(dark))
-                }
-            }
-            if (s.saved.isEmpty()) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Outlined.BookmarkBorder, null, tint = Vela.muted(dark), modifier = Modifier.size(44.dp))
-                    Text("No saved places yet", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                    Text("Open any place and tap Save to keep it here.", fontSize = KType.body, color = Vela.muted(dark), textAlign = TextAlign.Center)
-                }
-            } else {
-                Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
-                    s.saved.forEachIndexed { i, p ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 78.dp), color = Vela.border(dark))
-                        SavedRow(p, Icons.Filled.Bookmark, hex(0xF59E0B), distance(p), { action ->
-                            if (action == 0) { newName = TextFieldValue(p.name, TextRange(p.name.length)); renaming = p } else {
-                                s.saved = s.saved.filter { it.id != p.id }
-                                // Back where it was in the list.
-                                undo = "Removed" to { if (s.saved.none { it.id == p.id }) s.saved = s.saved.toMutableList().apply { add(minOf(i, size), p) } }
-                            }
-                        }, ::show, ::go)
+                    MineTile(model, Icons.Filled.Work, hex(0x8B5CF6), "Work", s.work, PickKind.WORK, ::go, ::distance) {
+                        val was = s.work ?: return@MineTile
+                        model.setWork(null); undo = "Work removed" to { model.setWork(was); model.notice = null }
                     }
                 }
-                Text("Hold a place to rename or remove it.", fontSize = KType.subheadline, color = Vela.muted(dark), modifier = Modifier.padding(horizontal = 4.dp))
+                s.parking?.let { car ->
+                    Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
+                        SavedRow(car, Icons.Filled.LocalParking, Vela.routeBlue, distance(car), null, ::show, ::go)
+                    }
+                }
+                // My drives: only once there is one, so a new RazorNav's Saved page stays as clean as before.
+                val drives = DriveLog.all
+                if (drives.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))
+                        .border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp)).tap { model.showDrives = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Box(Modifier.size(46.dp).clip(CircleShape).background(Vela.tonal(dark)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.History, null, tint = Vela.onTonal(dark), modifier = Modifier.size(24.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("My drives", fontSize = KType.body, fontWeight = FontWeight.Bold, color = primaryText)
+                            Text("${drives.size} ${if (drives.size == 1) "trip" else "trips"}, ${Fmt.distance(drives.sumOf { it.meters })} in all", fontSize = KType.subheadline, color = Vela.muted(dark))
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Vela.muted(dark))
+                    }
+                }
+                if (s.saved.isEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Outlined.BookmarkBorder, null, tint = Vela.muted(dark), modifier = Modifier.size(44.dp))
+                        Text("No saved places yet", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = primaryText)
+                        Text("Open any place and tap Save to keep it here.", fontSize = KType.body, color = Vela.muted(dark), textAlign = TextAlign.Center)
+                    }
+                } else {
+                    Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
+                        s.saved.forEachIndexed { i, p ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 78.dp), color = Vela.border(dark))
+                            SavedRow(p, Icons.Filled.Bookmark, hex(0xF59E0B), distance(p), { action ->
+                                if (action == 0) { newName = TextFieldValue(p.name, TextRange(p.name.length)); renaming = p } else {
+                                    s.saved = s.saved.filter { it.id != p.id }
+                                    // Back where it was in the list.
+                                    undo = "Removed" to { if (s.saved.none { it.id == p.id }) s.saved = s.saved.toMutableList().apply { add(minOf(i, size), p) } }
+                                }
+                            }, ::show, ::go)
+                        }
+                    }
+                    Text("Hold a place to rename or remove it.", fontSize = KType.subheadline, color = Vela.muted(dark), modifier = Modifier.padding(horizontal = 4.dp))
+                }
             }
         }
         undo?.let { (text, restore) ->
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp).padding(horizontal = 16.dp)
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 20.dp).padding(horizontal = 16.dp)
                 .clip(CircleShape).background(if (dark) Color(0xFFE2E8F0) else Color(0xFF1E293B)).padding(start = 20.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (dark) Color(0xFF0F172A) else Color.White)
@@ -168,8 +188,6 @@ fun SavedPage(model: AppModel) {
                 }
             }
         }
-        PageBottomFade(Modifier.align(Alignment.BottomCenter))
-        KiteDock(model, Modifier.align(Alignment.BottomCenter))
     }
     renaming?.let { p ->
         AlertDialog(onDismissRequest = { renaming = null }, title = { Text("Rename") },
@@ -197,7 +215,7 @@ private fun DrivesPage(model: AppModel) {
                 }
                 Text("My drives", fontSize = KType.headline, fontWeight = FontWeight.SemiBold, color = primaryText, modifier = Modifier.align(Alignment.Center))
             }
-            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 140.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = PaddingValues(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (drives.isEmpty()) item {
                     Text(if (AppSettings.driveLog) "No drives yet. Each trip you finish with RazorNav shows here." else "RazorNav isn't keeping your drives.",
                         fontSize = KType.body, color = Vela.muted(dark), modifier = Modifier.padding(vertical = 30.dp, horizontal = 4.dp))
@@ -234,8 +252,6 @@ private fun DrivesPage(model: AppModel) {
                 }
             }
         }
-        PageBottomFade(Modifier.align(Alignment.BottomCenter))
-        KiteDock(model, Modifier.align(Alignment.BottomCenter))
     }
     if (confirmClear) AlertDialog(onDismissRequest = { confirmClear = false }, title = { Text("Remove all drives?") },
         text = { Text("This can't be undone.") },
@@ -311,7 +327,7 @@ private fun SavedRow(p: Place, icon: ImageVector, color: Color, distance: String
 
 private enum class SettingsScreen(val title: String) {
     MENU("Settings"), DRIVING("Driving"), CAMERAS("Cameras"), WAZE("Road alerts"), LIVECAMS("Live cameras"), MAP("Map"),
-    PLACES("Home and work"), OFFLINE("Offline maps"), SMART("Smart search"), BACKUP("Backup and import"), PRIVACY("Privacy"), ABOUT("About"), DIAGNOSTICS("Diagnostics"), CREDITS("Credits and licences");
+    PLACES("Home and work"), OFFLINE("Offline maps"), BACKUP("Backup and import"), PRIVACY("Privacy"), ABOUT("About"), DIAGNOSTICS("Diagnostics"), CREDITS("Credits and licences");
 
     /** Where the back button goes. */
     val parent: SettingsScreen get() = if (this == DIAGNOSTICS || this == CREDITS) ABOUT else MENU
@@ -326,7 +342,6 @@ fun SettingsPage(model: AppModel) {
         "diagnostics" -> SettingsScreen.DIAGNOSTICS
         "mapsettings" -> SettingsScreen.MAP
         "offlinesettings" -> SettingsScreen.OFFLINE
-        "smartsettings" -> SettingsScreen.SMART
         "backupsettings" -> SettingsScreen.BACKUP
         else -> SettingsScreen.MENU
     }) }
@@ -334,13 +349,30 @@ fun SettingsPage(model: AppModel) {
     if (model.settingsHome != homeSeen) { homeSeen = model.settingsHome; screen = SettingsScreen.MENU }
     // Opened straight onto one page (coming back from choosing an offline area on the map).
     LaunchedEffect(model.settingsOpen) {
-        when (model.settingsOpen) { "offline" -> screen = SettingsScreen.OFFLINE; "smart" -> screen = SettingsScreen.SMART }
+        when (model.settingsOpen) { "offline" -> screen = SettingsScreen.OFFLINE }
         model.settingsOpen = null
     }
     Box(Modifier.fillMaxSize().background(Vela.ground(dark))) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (screen == SettingsScreen.MENU) {
-                Text("Settings", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = primaryText, modifier = Modifier.padding(start = 20.dp, top = 12.dp, bottom = 8.dp))
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    IconButton(
+                        onClick = { model.reloadRoutes(); model.tab = AppTab.MAP },
+                        modifier = Modifier.testTag("settings_back_button")
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to map",
+                            tint = primaryText,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                    Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = primaryText)
+                }
             } else {
                 // With big text the back label is just the arrow, and the title shrinks to fit between,
                 // so "Settings" never runs into a long title like "Backup and import".
@@ -348,7 +380,7 @@ fun SettingsPage(model: AppModel) {
                 Box(Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Row(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).clip(RoundedCornerShape(8.dp)).tap { screen = screen.parent }
                         .padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to ${screen.parent.title}", tint = Vela.accentText(dark), modifier = Modifier.size(28.dp))
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to ${screen.parent.title}", tint = Vela.accentText(dark), modifier = Modifier.size(28.dp))
                         if (!bigText) Text(screen.parent.title, fontSize = KType.body, color = Vela.accentText(dark), maxLines = 1, modifier = Modifier.padding(start = 4.dp))
                     }
                     Text(screen.title, fontSize = KType.headline, fontWeight = FontWeight.SemiBold, color = primaryText, maxLines = 1,
@@ -357,7 +389,7 @@ fun SettingsPage(model: AppModel) {
                 }
             }
             AnimatedContent(screen, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "settings") { sc ->
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 120.dp),
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 32.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (sc) {
                         SettingsScreen.MENU -> SettingsMenu { screen = it }
@@ -368,7 +400,6 @@ fun SettingsPage(model: AppModel) {
                         SettingsScreen.MAP -> MapSettings()
                         SettingsScreen.PLACES -> PlacesSettings(model)
                         SettingsScreen.OFFLINE -> OfflineSettings(model)
-                        SettingsScreen.SMART -> SmartSettings(model)
                         SettingsScreen.BACKUP -> BackupSettings(model)
                         SettingsScreen.PRIVACY -> PrivacySettings()
                         SettingsScreen.ABOUT -> AboutSettings({ screen = SettingsScreen.DIAGNOSTICS }, { screen = SettingsScreen.CREDITS })
@@ -378,8 +409,6 @@ fun SettingsPage(model: AppModel) {
                 }
             }
         }
-        PageBottomFade(Modifier.align(Alignment.BottomCenter))
-        KiteDock(model, Modifier.align(Alignment.BottomCenter))
     }
     BackHandler { if (screen != SettingsScreen.MENU) screen = screen.parent else { model.reloadRoutes(); model.tab = AppTab.MAP } }
 }
@@ -503,7 +532,6 @@ private fun SettingsMenu(open: (SettingsScreen) -> Unit) {
         item(SettingsScreen.MAP, "Theme, units, zoom", null, Icons.Filled.Map, 0x334155)
         item(SettingsScreen.PLACES, null, null, Icons.Filled.Home, 0x16A34A)
         item(SettingsScreen.OFFLINE, "The map with no signal", OfflineMaps.rows.size.takeIf { it > 0 }?.toString(), Icons.Filled.Download, 0x3B82F6)
-        item(SettingsScreen.SMART, "Ask in your own words", if (s.smartFind) "On" else "Off", Icons.Filled.AutoAwesome, 0x7C3AED)
         item(SettingsScreen.BACKUP, "Move phones, bring old places", null, Icons.Filled.SaveAlt, 0x0891B2)
         item(SettingsScreen.PRIVACY, null, if (s.noGoogle) "No Google" else null, Icons.Filled.Lock, 0x475569)
         item(SettingsScreen.ABOUT, Phone.appVersion.substringBefore(" ("), null, Icons.Filled.Info, 0x64748B, last = true)

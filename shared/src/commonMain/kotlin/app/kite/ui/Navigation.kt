@@ -450,38 +450,100 @@ private fun ThenView(nav: Navigator) {
 }
 
 /**
- * The limit as its road sign with your speed in a small see-through tile under it. The tile turns red
- * when you're over, so that's the only loud thing about it.
+ * Unified Speed Limit sign and circular color-changing mph gauge.
+ * Always shows the white MUTCD SPEED LIMIT sign (with posted limit or "--" if unknown)
+ * alongside a CircleShape mph badge that dynamically changes color:
+ * - Neutral surface at or below the limit (or when limit is unknown)
+ * - Amber #F59E0B when 1-5 mph over
+ * - High-contrast red #EF4444 with white text when >5 mph over (or when throbbing for camera/safety alert)
  */
 @Composable
-fun SpeedBadge(mps: Double, limitKmh: Double?, coming: LimitDrop? = null, throb: Boolean = false) {
+fun SpeedBadge(
+    mps: Double,
+    limitKmh: Double?,
+    coming: LimitDrop? = null,
+    throb: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val dark = LocalDark.current
     val metric = Fmt.metric
-    val v = (mps * (if (metric) 3.6 else 2.23694)).roundToInt()
-    // Red once more than a little over the limit.
-    val over = throb || (limitKmh?.let { mps * 3.6 > it + 5 } ?: false)
-    // (Near a camera it goes red at the same point as the road, the edge glow and the "Slow down" card.)
-    val tile = RoundedCornerShape(20.dp)
-    // Going over the limit, the tile turns red smoothly instead of snapping.
-    val red by animateColorAsState(if (over) Vela.closed else Vela.closed.copy(alpha = 0f), tween(350), label = "over")
-    val ink by animateColorAsState(if (over) Color.White else primaryText, tween(350), label = "overInk")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // The next limit sits in the same column as the signs, never out toward the arrow.
-        AnimatedVisibility(limitKmh != null && coming != null, enter = slideInVertically { it / 2 } + fadeIn(), exit = fadeOut()) {
-            var last by remember { mutableStateOf(coming) }
-            if (coming != null) last = coming
-            last?.let { NextLimitTile(it) }
+    val currentSpeed = (mps * (if (metric) 3.6 else 2.23694)).coerceAtLeast(0.0)
+    val postedLimit = limitKmh?.let { (if (metric) it.roundToInt() else Fmt.postedMph(it)).toDouble() }
+
+    val overSpeed = postedLimit?.let { currentSpeed - it } ?: 0.0
+    val isHeavyOver = throb || (postedLimit != null && overSpeed > 5.0)
+    val isModerateOver = !isHeavyOver && (postedLimit != null && overSpeed > 0.0)
+
+    val targetBadgeBg = when {
+        isHeavyOver -> Color(0xFFEF4444) // Red when >5 mph over or safety/camera alert
+        isModerateOver -> Color(0xFFF59E0B) // Amber when 1-5 mph over
+        else -> Vela.surface(dark)        // Clean neutral surface at or below limit
+    }
+    val targetTextColor = when {
+        isHeavyOver || isModerateOver -> Color.White
+        else -> primaryText
+    }
+
+    val badgeBg by animateColorAsState(targetBadgeBg, tween(250), label = "speedBadgeBg")
+    val textColor by animateColorAsState(targetTextColor, tween(250), label = "speedTextColor")
+
+    val beat = if (throb) rememberInfiniteTransition(label = "throb").animateFloat(
+        1f, 1.06f,
+        infiniteRepeatable(tween(300), RepeatMode.Reverse), label = "throbScale"
+    ).value else 1f
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The next limit sits in the same column stacked cleanly above the signs
+        AnimatedVisibility(
+            visible = coming != null,
+            enter = slideInVertically { it / 2 } + fadeIn(),
+            exit = fadeOut()
+        ) {
+            coming?.let { NextLimitTile(it) }
         }
-        if (limitKmh != null) SpeedLimitSign(limitKmh, 66.dp)
-        // At least this big; taller and wider when the phone's text size is turned up, so "mph" is never cut.
-        // Too fast for a camera or an average check just ahead: the tile beats gently with the screen's glow.
-        val beat = if (throb) rememberInfiniteTransition(label = "throb").animateFloat(1f, 1.06f,
-            infiniteRepeatable(tween(300), RepeatMode.Reverse), label = "throbScale").value else 1f
-        Column(Modifier.scale(beat).defaultMinSize(68.dp, 62.dp).glass(tile).background(red).padding(horizontal = 6.dp, vertical = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text("$v", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = ink, lineHeight = 32.sp)
-            Text(if (metric) "km/h" else "mph", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                color = if (over) Color.White.copy(alpha = 0.85f) else Vela.muted(dark), lineHeight = 13.sp)
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // White MUTCD Speed Limit sign: shows posted limit or "--" if unknown
+            SpeedLimitSign(limitKmh, size = 52.dp)
+
+            // Circular (CircleShape) color-changing speed gauge
+            Box(
+                modifier = Modifier
+                    .scale(beat)
+                    .size(52.dp)
+                    .shadow(4.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(badgeBg)
+                    .border(
+                        1.dp,
+                        if (isHeavyOver || isModerateOver) Color.Transparent else Vela.border(dark),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "${currentSpeed.roundToInt()}",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textColor,
+                        lineHeight = 18.sp
+                    )
+                    Text(
+                        text = if (metric) "km/h" else "mph",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isHeavyOver || isModerateOver) Color.White.copy(alpha = 0.85f) else secondaryText,
+                        lineHeight = 10.sp
+                    )
+                }
+            }
         }
     }
 }
@@ -492,32 +554,32 @@ fun SpeedBadge(mps: Double, limitKmh: Double?, coming: LimitDrop? = null, throb:
  */
 @Composable
 fun NextLimitTile(drop: LimitDrop) {
-    Column(Modifier.width(68.dp).glass(RoundedCornerShape(18.dp)).padding(top = 8.dp, bottom = 6.dp)
+    Column(Modifier.width(52.dp).glass(RoundedCornerShape(14.dp)).padding(top = 6.dp, bottom = 4.dp)
         .semantics { contentDescription = "Limit drops to ${if (Fmt.metric) drop.kmh.roundToInt() else Fmt.postedMph(drop.kmh)} in ${Fmt.distance(drop.meters)}" },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        SpeedLimitSign(drop.kmh, 40.dp)
-        Text(Fmt.distance(drop.meters), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1)
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        SpeedLimitSign(drop.kmh, 38.dp)
+        Text(Fmt.distance(drop.meters), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = primaryText, maxLines = 1)
     }
 }
 
 /** The posted limit: a US-style white sign in miles, a round red-ringed one in kilometers or in Britain. */
 @Composable
-fun SpeedLimitSign(kmh: Double, size: Dp = 56.dp) {
+fun SpeedLimitSign(kmh: Double?, size: Dp = 52.dp) {
     if (Fmt.metric || Fmt.yards) {
-        val n = if (Fmt.metric) kmh.roundToInt() else Fmt.postedMph(kmh)
+        val n = kmh?.let { if (Fmt.metric) "${it.roundToInt()}" else "${Fmt.postedMph(it)}" } ?: "--"
         Box(Modifier.size(size).shadow(2.dp, CircleShape).clip(CircleShape).background(Color.White)
             .border(size * 0.11f, hex(0xD93025), CircleShape), contentAlignment = Alignment.Center) {
-            Text("$n", fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
+            Text(n, fontSize = (size.value * (if (kmh == null) 0.35f else 0.4f)).sp, fontWeight = FontWeight.ExtraBold, color = Color.Black)
         }
     } else {
         // OSM limits in the US are mapped in mph; round back to the posted number.
-        val mph = Fmt.postedMph(kmh)
-        Column(Modifier.size(size * 0.86f, size * 1.07f).shadow(5.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
+        val mph = kmh?.let { "${Fmt.postedMph(it)}" } ?: "--"
+        Column(Modifier.size(size * 0.86f, size * 1.07f).shadow(4.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
             .background(Color.White).padding(2.dp).border(2.dp, Color.Black, RoundedCornerShape(5.dp)),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("SPEED\nLIMIT", fontSize = (size.value * 0.14f).sp, fontWeight = FontWeight.Bold, color = Color.Black, textAlign = TextAlign.Center,
                 lineHeight = (size.value * 0.15f).sp)
-            Text("$mph", fontSize = (size.value * 0.4f).sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, lineHeight = (size.value * 0.42f).sp)
+            Text(mph, fontSize = (size.value * (if (kmh == null) 0.36f else 0.4f)).sp, fontWeight = FontWeight.ExtraBold, color = Color.Black, lineHeight = (size.value * (if (kmh == null) 0.38f else 0.42f)).sp)
         }
     }
 }

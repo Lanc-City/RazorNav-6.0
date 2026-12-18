@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import app.kite.*
 import app.kite.core.*
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -632,5 +633,22 @@ fun RazorNavBadge(modifier: Modifier = Modifier, cornerRadius: Dp = 14.dp) {
             drawPath(bevel, Color.White.copy(alpha = 0.35f))
         }
     }
+}
+
+/**
+ * Always-visible Speed Limit sign and circular color-changing mph gauge on the bottom-left of the map.
+ * Calls the unified [SpeedBadge] HUD component for 100% consistency across free-drive and navigation.
+ */
+@Composable
+fun MapSpeedometerBadge(
+    speedMps: Double?,
+    limitKmh: Double?,
+    modifier: Modifier = Modifier,
+) {
+    SpeedBadge(
+        mps = speedMps ?: 0.0,
+        limitKmh = limitKmh,
+        modifier = modifier,
+    )
 }
 

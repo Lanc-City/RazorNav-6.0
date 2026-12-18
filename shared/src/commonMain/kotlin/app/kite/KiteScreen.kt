@@ -342,7 +342,7 @@ private fun MapCover(visible: Boolean) {
  * did, so the credits never sit over the tabs at the bottom; a tap opens them, moving the map folds them.
  */
 @Composable
-private fun MapCredits(modifier: Modifier, dock: Boolean) {
+private fun MapCredits(modifier: Modifier, dock: Boolean = false) {
     val map = LocalMapState.current ?: return
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(map) {
@@ -350,8 +350,7 @@ private fun MapCredits(modifier: Modifier, dock: Boolean) {
     }
     val credits by remember(map.style) { derivedStateOf { map.style.attributions() } }
     if (credits.isEmpty()) return
-    // Opened or closed on the map tab, keep the attribution button above the full-width bottom bar.
-    Row(modifier.padding(bottom = if (dock) (if (open) 96.dp else 90.dp) else 8.dp).background(if (open) AttributionDefaults.ContainerColor else Color.Transparent, RoundedCornerShape(24.dp))
+    Row(modifier.padding(bottom = 8.dp).background(if (open) AttributionDefaults.ContainerColor else Color.Transparent, RoundedCornerShape(24.dp))
         .pointerInput(Unit) {}, verticalAlignment = Alignment.CenterVertically) {
         AttributionDefaults.button { open = !open }
         if (open) AttributionLinks(credits, Modifier.padding(end = 16.dp, top = 8.dp, bottom = 8.dp))
