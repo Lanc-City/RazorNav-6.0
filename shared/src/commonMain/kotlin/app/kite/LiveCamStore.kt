@@ -26,7 +26,7 @@ object WindyKey {
  */
 object LiveCamStore {
     private const val TAG = "KiteLiveCams"
-    const val USER_AGENT = "RazorNav (https://github.com/Lanc-City/RazorNav-5.0)"
+    const val USER_AGENT = "RazorNav (https://github.com/Lanc-City/RazorNav-6.0)"
     private val scope = MainScope()
     private val client by lazy { Http.client(25) }
 

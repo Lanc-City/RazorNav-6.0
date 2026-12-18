@@ -34,7 +34,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, re, urllib.request
-          ua = {"User-Agent": "RazorNav (https://github.com/Lanc-City/RazorNav-5.0)"}
+          ua = {"User-Agent": "RazorNav (https://github.com/Lanc-City/RazorNav-6.0)"}
           def get(url, h={}):
               r = urllib.request.urlopen(urllib.request.Request(url, headers={**ua, **h}), timeout=40)
               return r.status, r.headers, r.read()

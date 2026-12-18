@@ -69,7 +69,7 @@ internal fun lineName(leg: Map<String, Any?>): String =
 object Transitous {
     const val base = "https://api.transitous.org"
     private val client = Http.client(25)
-    private val headers = mapOf("User-Agent" to "RazorNav-Android (https://github.com/Lanc-City/RazorNav-5.0)")
+    private val headers = mapOf("User-Agent" to "RazorNav-Android (https://github.com/Lanc-City/RazorNav-6.0)")
 
     fun planURL(from: LatLng, to: LatLng, max: Int = 5, timeMillis: Long? = null, arriveBy: Boolean = false): String {
         var s = "$base/api/v1/plan?fromPlace=${from.lat.plain()},${from.lng.plain()}&toPlace=${to.lat.plain()},${to.lng.plain()}&numItineraries=$max"

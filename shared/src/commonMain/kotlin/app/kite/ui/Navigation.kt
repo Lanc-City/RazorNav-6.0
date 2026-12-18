@@ -171,7 +171,7 @@ fun NavigationOverlay(model: AppModel, nav: Navigator) {
                         Icon(Icons.AutoMirrored.Filled.VolumeOff, null, tint = Vela.closed, modifier = Modifier.size(30.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("No voice on this phone", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = primaryText)
-                            Text("RazorNav can't speak until a text-to-speech app is installed (RHVoice from F-Droid is a free one). Tap to open the phone's voice settings.",
+                            Text("RazorNav can't speak until a text-to-speech engine is installed. Tap to open the phone's voice settings.",
                                 fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Vela.muted(dark), lineHeight = 19.sp)
                         }
                     }

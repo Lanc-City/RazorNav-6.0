@@ -9,7 +9,7 @@ import kotlin.math.*
  * Here they're the open-data router: used when Google gives no route.
  */
 object OSRM {
-    const val userAgent = "RazorNav-Android/0.8 (+https://github.com/Lanc-City/RazorNav-5.0)"
+    const val userAgent = "RazorNav-Android/0.8 (+https://github.com/Lanc-City/RazorNav-6.0)"
     private val client = Http.client(20)
 
     private suspend fun fetch(url: String): ByteArray = Http.get(url, mapOf("User-Agent" to userAgent), client).body

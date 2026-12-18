@@ -614,7 +614,7 @@ private fun AboutSettings(openDiagnostics: () -> Unit, openCredits: () -> Unit) 
         }
         HorizontalDivider()
         Text("RazorNav on GitHub", fontSize = KType.body, color = Vela.accentText(dark),
-            modifier = Modifier.fillMaxWidth().tap { Phone.open("https://github.com/Lanc-City/RazorNav-5.0") }.padding(horizontal = 14.dp, vertical = 14.dp))
+            modifier = Modifier.fillMaxWidth().tap { Phone.open("https://github.com/Lanc-City/RazorNav-6.0") }.padding(horizontal = 14.dp, vertical = 14.dp))
     }
     SettingsGroup(footer = "Diagnostics makes a small file to send with a bug report.") {
         next("Share diagnostics", Icons.Filled.BugReport, 0x64748B, openDiagnostics)

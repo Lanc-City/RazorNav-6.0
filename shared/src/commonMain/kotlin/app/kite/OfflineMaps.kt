@@ -75,7 +75,7 @@ object OfflineMaps {
     val storePath get() = filesDir() + "/kite-map.db"
     private val styleCopy get() = filesDir() + "/offline-style.json"
     private fun cameraFile(id: String) = filesDir() + "/offline-cameras-$id.json"
-    private const val UA = "RazorNav/0.8 (+https://github.com/Lanc-City/RazorNav-5.0)"
+    private const val UA = "RazorNav/0.8 (+https://github.com/Lanc-City/RazorNav-6.0)"
 
     private var scope: CoroutineScope? = null
     private var watching: Job? = null

@@ -40,7 +40,7 @@ object Aircraft {
     /** Police aircraft within [nauticalMiles] of [p]. Null when no tracker answered. */
     suspend fun police(p: LatLng, nauticalMiles: Int = 15): List<PoliceAircraft>? {
         for (base in endpoints) {
-            val r = Http.getOrNull(url(base, p, nauticalMiles), mapOf("User-Agent" to "RazorNav (https://github.com/Lanc-City/RazorNav-5.0)"), client) ?: continue
+            val r = Http.getOrNull(url(base, p, nauticalMiles), mapOf("User-Agent" to "RazorNav (https://github.com/Lanc-City/RazorNav-6.0)"), client) ?: continue
             if (r.code != 200) continue
             return parse(r.body) ?: continue
         }

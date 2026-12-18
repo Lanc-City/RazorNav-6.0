@@ -11,7 +11,6 @@ on:
       - 'settings.gradle.kts'
       - 'CHANGELOG.md'
       - '.github/workflows/android.yml'
-      - '.github/fdroid/**'
   pull_request:
     paths:
       - 'app/**'
@@ -20,7 +19,6 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - '.github/workflows/android.yml'
-      - '.github/fdroid/**'
   workflow_dispatch:
 
 permissions:
@@ -102,15 +100,3 @@ jobs:
           tag_name: v${{ steps.version.outputs.version }}
           name: RazorNav ${{ steps.version.outputs.version }}
           files: Kite.apk
-
-      - name: Publish to Kite's F-Droid repo
-        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        env:
-          KITE_KEYSTORE_BASE64: ${{ secrets.KITE_KEYSTORE_BASE64 }}
-          KITE_KEYSTORE_PASSWORD: ${{ secrets.KITE_KEYSTORE_PASSWORD }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [ -z "$KITE_KEYSTORE_BASE64" ]; then echo "No signing key secret yet: skipping F-Droid."; exit 0; fi
-          python3 -m venv "$RUNNER_TEMP/fdroid-env" && "$RUNNER_TEMP/fdroid-env/bin/pip" install --quiet fdroidserver==2.4.5
-          export PATH="$RUNNER_TEMP/fdroid-env/bin:$PATH"
-          .github/fdroid/publish.sh "$PWD/Kite.apk" "${{ steps.version.outputs.version }}"

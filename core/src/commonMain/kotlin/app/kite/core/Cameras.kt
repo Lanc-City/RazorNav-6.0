@@ -70,7 +70,7 @@ object Overpass {
     )
 
     private val client = Http.client(45)
-    private const val UA = "RazorNav-Android (https://github.com/Lanc-City/RazorNav-5.0)"
+    private const val UA = "RazorNav-Android (https://github.com/Lanc-City/RazorNav-6.0)"
 
     /** A mapped road with a posted limit (OSM `maxspeed`), in km/h, and its shape. */
     data class LimitWay(val id: Long = 0, val kmh: Double?, val line: List<LatLng>)
