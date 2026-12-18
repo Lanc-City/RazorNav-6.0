@@ -17,7 +17,7 @@ kotlin {
     }
 
     (this as ExtensionAware).extensions.configure<com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget>("android") {
-        namespace = "app.kite.shared"
+        namespace = "com.example.razornav.shared"
         compileSdk = 37
         minSdk = 26
         androidResources { enable = true }
@@ -54,6 +54,6 @@ kotlin {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "app.kite.resources"
+    packageOfResClass = "com.example.razornav.resources"
     generateResClass = always
 }

@@ -54,7 +54,7 @@ jobs:
                   print("  photo", src, "FAILED", e, url)
           code, _, body = get("https://api.tfl.gov.uk/Place/Type/JamCam")
           print("TfL", code, len(json.loads(body)))
-          key = re.search(r'const val VALUE = "([^"]*)"', open("shared/src/commonMain/kotlin/app/kite/LiveCamStore.kt").read()).group(1)
+          key = re.search(r'const val VALUE = "([^"]*)"', open("shared/src/commonMain/kotlin/com/example/razornav/LiveCamStore.kt").read()).group(1)
           code, _, body = get("https://api.windy.com/webcams/api/v3/webcams?nearby=54.6,-3.13,60&limit=50&include=images,location,urls", {"x-windy-api-key": key})
           w = json.loads(body)
           print("Windy", code, w.get("total"), len(w.get("webcams", [])))

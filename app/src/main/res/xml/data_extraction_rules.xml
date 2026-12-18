@@ -4,20 +4,20 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="secrets.xml" />
-        <exclude domain="sharedpref" path="kite.xml" />
-        <exclude domain="file" path="kite-map.db" />
-        <exclude domain="file" path="kite-map.db-journal" />
-        <exclude domain="file" path="kite-map.db-wal" />
-        <exclude domain="file" path="kite-map.db-shm" />
+        <exclude domain="sharedpref" path="razornav.xml" />
+        <exclude domain="file" path="razornav-map.db" />
+        <exclude domain="file" path="razornav-map.db-journal" />
+        <exclude domain="file" path="razornav-map.db-wal" />
+        <exclude domain="file" path="razornav-map.db-shm" />
         <exclude domain="file" path="offline-style.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="secrets.xml" />
-        <exclude domain="sharedpref" path="kite.xml" />
-        <exclude domain="file" path="kite-map.db" />
-        <exclude domain="file" path="kite-map.db-journal" />
-        <exclude domain="file" path="kite-map.db-wal" />
-        <exclude domain="file" path="kite-map.db-shm" />
+        <exclude domain="sharedpref" path="razornav.xml" />
+        <exclude domain="file" path="razornav-map.db" />
+        <exclude domain="file" path="razornav-map.db-journal" />
+        <exclude domain="file" path="razornav-map.db-wal" />
+        <exclude domain="file" path="razornav-map.db-shm" />
         <exclude domain="file" path="offline-style.json" />
     </device-transfer>
 </data-extraction-rules>
