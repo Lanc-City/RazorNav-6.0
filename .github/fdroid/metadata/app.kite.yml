@@ -1,0 +1,14 @@
+Categories:
+  - Navigation
+License: GPL-3.0-only
+AuthorName: RazorNav
+SourceCode: https://github.com/Lanc-City/RazorNav-5.0
+IssueTracker: https://github.com/Lanc-City/RazorNav-5.0/issues
+Name: RazorNav
+Summary: Driving-first maps with speed cameras, lanes and live road alerts
+Description: |-
+  RazorNav is a maps and sat nav app built for driving: a big, clear driving screen,
+  lane guidance and real roundabout pictures, speed cameras with direction, the
+  speed limit and your speed, live road alerts and a police heat map.
+
+  No account and no tracking. Works without Google Play Services.
