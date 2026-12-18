@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.FlowRow
@@ -36,6 +37,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -82,23 +84,46 @@ fun BrowseOverlay(model: AppModel) {
         Column(Modifier.fillMaxSize().statusBarsPadding().windowInsetsPadding(sides).padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(top = if (wide) 12.dp else if (idle) (if (model.resumeOffer != null) 266.dp else 166.dp) else 76.dp)) {
                 Spacer(Modifier.weight(1f))
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    MapFab(Icons.Outlined.Layers, label = "Map layers") { model.showLayers = true }
+                val controlShape = RoundedCornerShape(16.dp)
+                Column(
+                    modifier = Modifier
+                        .glass(RoundedCornerShape(20.dp), elevation = 4.dp)
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    MapFab(
+                        Icons.Outlined.Layers,
+                        shape = controlShape,
+                        modifier = Modifier.testTag("layers_button"),
+                        label = "Map layers",
+                    ) { model.showLayers = true }
                     if (s.parkingButton || s.parking != null) {
-                        MapFab(Icons.Filled.LocalParking, tint = if (s.parking != null) Vela.routeBlue else null,
-                            label = if (s.parking != null) "Where I parked" else "Save where I parked") {
+                        MapFab(
+                            Icons.Filled.LocalParking,
+                            tint = if (s.parking != null) Vela.routeBlue else null,
+                            shape = controlShape,
+                            modifier = Modifier.testTag("parking_button"),
+                            label = if (s.parking != null) "Where I parked" else "Save where I parked",
+                        ) {
                             val p = s.parking
                             if (p != null) model.select(p) else model.saveParking()
                         }
                     }
                     // 3D, 2D or north up, always there. On north up with the map turned by hand,
                     // the needle shows which way north is and a tap faces north again.
-                    MapLookButton(model.browseLook, model.mapHeading, 48.dp) { model.cycleBrowseLook() }
+                    MapLookButton(
+                        model.browseLook,
+                        model.mapHeading,
+                        48.dp,
+                        shape = controlShape,
+                        modifier = Modifier.testTag("map_look_button"),
+                    ) { model.cycleBrowseLook() }
                 }
             }
             Spacer(Modifier.weight(1f))
             if (sheetH < full * 0.6f) {
-                Row(Modifier.fillMaxWidth().padding(bottom = if (hasSheet) (sheetH - navBottom).coerceAtLeast(0.dp) + 14.dp else navBottom + 80.dp),
+                Row(Modifier.fillMaxWidth().padding(bottom = if (hasSheet) (sheetH - navBottom).coerceAtLeast(0.dp) + 14.dp else navBottom + 92.dp),
                     verticalAlignment = Alignment.Bottom) {
                     if (idle) WazeMapChips(model)
                     Spacer(Modifier.weight(1f))
@@ -187,7 +212,9 @@ private fun LocateButton(model: AppModel) {
     val ctx = Phone
     var menu by remember { mutableStateOf(false) }
     Box {
-        Box(Modifier.size(52.dp).glass(CircleShape).combinedClickable(onClick = { model.centerOnUser() }, onLongClick = { menu = true }),
+        Box(Modifier.minimumInteractiveComponentSize().size(52.dp).glass(RoundedCornerShape(16.dp), elevation = 4.dp)
+            .testTag("recenter_button")
+            .combinedClickable(onClick = { model.centerOnUser() }, onLongClick = { menu = true }),
             contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.MyLocation, "Centre on me", tint = Vela.accentText(dark), modifier = Modifier.size(24.dp))
         }
@@ -215,14 +242,15 @@ fun SearchBar(model: AppModel, focused: Boolean, onFocus: (Boolean) -> Unit, unf
     // With very big text, the bar's words stop growing at 1.2x so "Where to?" still fits beside the buttons.
     val scale = LocalDensity.current.fontScale
     val barText = 19.sp * (minOf(scale, 1.2f) / scale)
-    Row(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(54.dp).glass(CircleShape).padding(start = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth().height(56.dp).glass(RoundedCornerShape(28.dp), elevation = 6.dp)
+        .testTag("map_search_bar").padding(start = 12.dp, end = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (focused || model.results.isNotEmpty() || model.selected != null) {
-            Box(Modifier.size(44.dp).clip(CircleShape).tap { if (focused) unfocus() else model.clearSearch() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.minimumInteractiveComponentSize().size(48.dp).clip(CircleShape).tap { if (focused) unfocus() else model.clearSearch() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = primaryText, modifier = Modifier.size(26.dp))
             }
         } else {
-            Icon(Icons.Filled.Search, null, tint = Vela.muted(dark), modifier = Modifier.padding(start = 8.dp).size(24.dp))
+            Icon(Icons.Filled.Search, null, tint = Vela.muted(dark), modifier = Modifier.padding(start = 10.dp).size(24.dp))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (model.query.isEmpty()) Text(when {
@@ -290,7 +318,8 @@ fun SmartPill(on: Boolean, tap: () -> Unit) {
     val bg = if (on) Vela.accent(dark) else Vela.tonal(dark)
     val fg = if (on) Vela.onAccent(dark) else Vela.accentText(dark)
     val bigText = LocalDensity.current.fontScale > 1.15f
-    Row(Modifier.height(44.dp).clip(CircleShape).background(bg).tap(tap).padding(start = 12.dp, end = if (bigText) 12.dp else 16.dp),
+    Row(Modifier.minimumInteractiveComponentSize().height(44.dp).clip(CircleShape).background(bg).testTag("smart_search_button")
+        .tap(tap).padding(start = 12.dp, end = if (bigText) 12.dp else 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         // With big text just the sparkle, so the search bar keeps room for "Where to?".
         val big = LocalDensity.current.fontScale > 1.15f

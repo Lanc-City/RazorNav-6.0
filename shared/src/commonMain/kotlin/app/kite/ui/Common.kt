@@ -17,7 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.*
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -38,6 +42,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -202,7 +207,7 @@ fun BottomSheet(
             .shadow(14.dp, shape)
             .clip(shape)
             .background(Vela.sheet(dark).copy(alpha = 0.97f))
-            .border(0.75.dp, Color.White.copy(alpha = if (dark) 0.12f else 0.5f), shape)
+            .border(1.dp, Vela.border(dark), shape)
             .nestedScroll(connection)
     ) {
         Column(
@@ -222,36 +227,51 @@ fun BottomSheet(
 }
 
 /**
- * The tabs along the bottom: Map, Saved and Settings. On the map this pill is the island, so it
- * still glides into the place and route cards.
+ * Full-width Material 3 bottom navigation bar: Map, Saved, and Settings with active pill indicators.
  */
 @Composable
 fun KiteDock(model: AppModel, modifier: Modifier = Modifier, showing: Boolean = true) {
     val dark = LocalDark.current
-    Box(modifier.navigationBarsPadding().padding(bottom = 10.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Row(Modifier.height(60.dp).island(showing).glass(CircleShape).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth().island(showing)) {
+        HorizontalDivider(thickness = 1.dp, color = Vela.border(dark))
+        NavigationBar(
+            containerColor = Vela.surface(dark),
+            tonalElevation = 0.dp,
+            windowInsets = NavigationBarDefaults.windowInsets,
+        ) {
             @Composable
-            fun item(tab: AppTab, icon: ImageVector, title: String) {
+            fun RowScope.navItem(tab: AppTab, selectedIcon: ImageVector, unselectedIcon: ImageVector, title: String) {
                 val on = model.tab == tab
-                // Tabs you're not on in a softer grey, so the one you're on stands out.
-                val c = if (on) Vela.accentText(dark) else if (dark) Color(0xFF7B8798) else Color(0xFF9AA5B4)
-                Column(
-                    Modifier.size(72.dp, 60.dp).clip(CircleShape).clickable {
+                NavigationBarItem(
+                    selected = on,
+                    onClick = {
                         if (tab != model.tab && model.tab == AppTab.SETTINGS) model.reloadRoutes()
                         // Settings tapped again from inside a settings page: back to the main list.
                         if (tab == model.tab && tab == AppTab.SETTINGS) model.settingsHome++
                         model.tab = tab
                     },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                ) {
-                    Icon(icon, null, tint = c, modifier = Modifier.size(24.dp))
-                    Text(title, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, color = c,
-                        fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)
-                }
+                    icon = { Icon(if (on) selectedIcon else unselectedIcon, contentDescription = null) },
+                    label = {
+                        Text(
+                            title,
+                            fontSize = 12.sp,
+                            fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Vela.accentText(dark),
+                        selectedTextColor = Vela.accentText(dark),
+                        indicatorColor = if (dark) Vela.accent(true).copy(alpha = 0.18f) else Vela.accentText(false).copy(alpha = 0.12f),
+                        unselectedIconColor = Vela.muted(dark),
+                        unselectedTextColor = Vela.muted(dark),
+                    ),
+                    modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
+                )
             }
-            item(AppTab.MAP, Icons.Filled.Map, "Map")
-            item(AppTab.SAVED, Icons.Filled.Bookmark, "Saved")
-            item(AppTab.SETTINGS, Icons.Filled.Settings, "Settings")
+            navItem(AppTab.MAP, Icons.Filled.Map, Icons.Outlined.Map, "Map")
+            navItem(AppTab.SAVED, Icons.Filled.Bookmark, Icons.Outlined.BookmarkBorder, "Saved")
+            navItem(AppTab.SETTINGS, Icons.Filled.Settings, Icons.Outlined.Settings, "Settings")
         }
     }
 }
@@ -414,9 +434,16 @@ fun CompassNeedle(heading: Double, onClick: () -> Unit) {
  * now, and a tap goes on to the next one. The needle turns with the map, so it always points north.
  */
 @Composable
-fun MapLookButton(look: MapLook, heading: Double = 0.0, size: Dp = 52.dp, onClick: () -> Unit) {
+fun MapLookButton(
+    look: MapLook,
+    heading: Double = 0.0,
+    size: Dp = 52.dp,
+    shape: Shape = CircleShape,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val gray = secondaryText
-    Box(Modifier.size(size).glass(CircleShape).clickable(onClick = onClick)
+    Box(modifier.minimumInteractiveComponentSize().size(size).glass(shape).clickable(onClick = onClick)
         .semantics { contentDescription = "Map view: ${look.title}" }, contentAlignment = Alignment.Center) {
         when (look) {
             MapLook.TILTED, MapLook.FLAT -> Text(if (look == MapLook.TILTED) "3D" else "2D", fontSize = (size.value * 0.34f).sp,
@@ -523,3 +550,87 @@ fun DateTimePicker(initial: Long, dismiss: () -> Unit, picked: (Long) -> Unit) {
             text = { TimePicker(timeState) })
     }
 }
+
+/** Modern RazorNav vector emblem: faceted metallic/cyan-blue navigation chevron on a deep obsidian-slate squircle. */
+@Composable
+fun RazorNavBadge(modifier: Modifier = Modifier, cornerRadius: Dp = 14.dp) {
+    val shape = RoundedCornerShape(cornerRadius)
+    Box(
+        modifier
+            .clip(shape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF090E1A), Color(0xFF111827), Color(0xFF1E293B))
+                )
+            )
+            .border(1.dp, Color(0xFF38BDF8).copy(alpha = 0.28f), shape)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Subtle radial slate-cyan glow behind the chevron
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0x2E38BDF8), Color(0x120EA5E9), Color.Transparent),
+                    center = Offset(w * 0.5f, h * 0.44f),
+                    radius = w * 0.62f
+                )
+            )
+            // Coordinates mapped proportionally inside the squircle (matching the 72x72 launcher safe crop)
+            val apex = Offset(w * 0.50f, h * 0.17f)
+            val leftWing = Offset(w * 0.21f, h * 0.81f)
+            val rightWing = Offset(w * 0.79f, h * 0.81f)
+            val notch = Offset(w * 0.50f, h * 0.64f)
+
+            val shadowOffset = h * 0.03f
+            val shadow = Path().apply {
+                moveTo(apex.x, apex.y + shadowOffset)
+                lineTo(rightWing.x + w * 0.008f, rightWing.y + shadowOffset)
+                lineTo(notch.x, notch.y + shadowOffset)
+                lineTo(leftWing.x - w * 0.008f, leftWing.y + shadowOffset)
+                close()
+            }
+            drawPath(shadow, Color(0x66020617))
+
+            val leftFacet = Path().apply {
+                moveTo(apex.x, apex.y)
+                lineTo(leftWing.x, leftWing.y)
+                lineTo(notch.x, notch.y)
+                close()
+            }
+            drawPath(
+                path = leftFacet,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFF0F9FF), Color(0xFF7DD3FC), Color(0xFF0284C7)),
+                    start = Offset(w * 0.24f, h * 0.17f),
+                    end = Offset(w * 0.50f, h * 0.78f)
+                )
+            )
+
+            val rightFacet = Path().apply {
+                moveTo(apex.x, apex.y)
+                lineTo(notch.x, notch.y)
+                lineTo(rightWing.x, rightWing.y)
+                close()
+            }
+            drawPath(
+                path = rightFacet,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFF38BDF8), Color(0xFF0EA5E9), Color(0xFF0369A1)),
+                    start = apex,
+                    end = rightWing
+                )
+            )
+
+            val bevel = Path().apply {
+                moveTo(apex.x, apex.y)
+                lineTo(leftWing.x, leftWing.y)
+                lineTo(leftWing.x + w * 0.028f, leftWing.y - h * 0.016f)
+                lineTo(apex.x, apex.y + h * 0.048f)
+                close()
+            }
+            drawPath(bevel, Color.White.copy(alpha = 0.35f))
+        }
+    }
+}
+

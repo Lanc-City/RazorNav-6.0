@@ -158,7 +158,7 @@ object MapStyler {
     }
 
     private fun clutter(id: String) =
-        id.startsWith("poi_") || id == "building" || id.contains("path_pedestrian") ||
+        id.startsWith("poi_") || id == "building" || id == "building-2d" || id.contains("path_pedestrian") ||
             id == "highway-name-path" || id.startsWith("road_one_way_arrow") || id.endsWith("_hatching") ||
             id in setOf("landuse_pitch", "landuse_track", "landuse_cemetery", "landuse_hospital", "landuse_school",
                 "aeroway_fill", "aeroway_runway", "aeroway_taxiway", "airport")
@@ -186,7 +186,7 @@ object MapStyler {
                 else { restore(layer, savedShieldSpacing[id]!!); restore(layer, savedShieldPadding[id]!!) }
                 continue
             }
-            if (layer.isSymbol && (id == "highway-name-major" || id == "highway-name-minor")) {
+            if (layer.isSymbol && (id == "highway-name-major" || id == "highway-name-minor" || id == "road_label")) {
                 if (savedLabelSizes[id] == null) savedLabelSizes[id] = layer.textSize
                 if (savedNameSpacing[id] == null) savedNameSpacing[id] = layer.symbolSpacing
                 // Big bold names while driving, each written less often along its road.

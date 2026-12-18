@@ -43,39 +43,64 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Kite's colors: a deep navy night look with one bright teal for "go".
- * Sized and colored for a phone in a car holder. The same values as the iPhone app.
+ * RazorNav's obsidian-slate & electric-blue palette with crisp dark and light themes,
+ * sized and contrasted for glanceability on the road.
  */
 object Vela {
-    val teal = Color(0xFF0F766E)
-    val tealLight = Color(0xFF2DD4BF)
-    val routeBlue = Color(0xFF2F7BFF)
+    val teal = Color(0xFF2563EB)
+    val tealLight = Color(0xFF60A5FA)
+    val electricBlue = Color(0xFF3B82F6)
+    val electricBlueLight = Color(0xFF60A5FA)
+    val routeBlue = Color(0xFF3B82F6)
     val open = Color(0xFF16A34A)
     val openDark = Color(0xFF4ADE80)
     val closed = Color(0xFFDC2626)
     val closedDark = Color(0xFFF87171)
     val star = Color(0xFFF9AB00)
     val camera = Color(0xFFFF8A00)
-    val police = Color(0xFF2F7BFF)
+    val police = Color(0xFF3B82F6)
 
-    fun accent(dark: Boolean) = if (dark) tealLight else Color(0xFF14B8A6)
-    fun onAccent(@Suppress("UNUSED_PARAMETER") dark: Boolean) = Color(0xFF04241F)
-    fun accentText(dark: Boolean) = if (dark) tealLight else teal
-    fun sheet(dark: Boolean) = if (dark) Color(0xFF151F30) else Color.White
-    fun surface(dark: Boolean) = if (dark) Color(0xFF1A2638) else Color.White
-    fun ground(dark: Boolean) = if (dark) Color(0xFF0E1726) else Color(0xFFF2F5F9)
-    fun chip(dark: Boolean) = if (dark) Color(0xFF243349) else Color(0xFFEDF1F6)
+    fun accent(@Suppress("UNUSED_PARAMETER") dark: Boolean) = electricBlue
+    fun onAccent(@Suppress("UNUSED_PARAMETER") dark: Boolean) = Color.White
+    fun accentText(dark: Boolean) = if (dark) electricBlueLight else Color(0xFF2563EB)
+    fun sheet(dark: Boolean) = if (dark) Color(0xFF1A1D24) else Color.White
+    fun surface(dark: Boolean) = if (dark) Color(0xFF1A1D24) else Color.White
+    fun ground(dark: Boolean) = if (dark) Color(0xFF0F1115) else Color(0xFFF3F5F8)
+    fun chip(dark: Boolean) = if (dark) Color(0xFF252A34) else Color(0xFFE9EDF4)
+    fun border(dark: Boolean) = if (dark) Color(0xFF252A34) else Color(0xFFE2E8F0)
     /** A soft amber for "worth knowing" chips, like a longer route or a road charge. */
     fun warnFill(dark: Boolean) = if (dark) Color(0xFF3A2A10) else Color(0xFFFDEFD9)
     fun warnText(dark: Boolean) = if (dark) Color(0xFFFBBF24) else Color(0xFF9A4A08)
-    fun tonal(dark: Boolean) = if (dark) Color(0xFF12403C) else Color(0xFFCCFBF1)
-    fun onTonal(dark: Boolean) = if (dark) Color(0xFF99F6E4) else Color(0xFF134E4A)
+    fun tonal(dark: Boolean) = if (dark) Color(0xFF1E3252) else Color(0xFFDBEAFE)
+    fun onTonal(dark: Boolean) = if (dark) Color(0xFF93C5FD) else Color(0xFF1E40AF)
     fun muted(dark: Boolean) = if (dark) Color(0xFF94A3B8) else Color(0xFF64748B)
-    fun primary(dark: Boolean) = if (dark) Color.White else Color(0xFF0F172A)
+    fun primary(dark: Boolean) = if (dark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 }
 
 /** Whether the screen is in dark colors right now. */
 val LocalDark = staticCompositionLocalOf { true }
+
+/** Which custom MapLibre style (Day, Dusk, or Night) is active right now. */
+val LocalMapStyle = staticCompositionLocalOf { MapStyleMode.NIGHT }
+
+/** Picks Day, Dusk, or Night based on [theme], system dark mode, and local time of day for [ThemeMode.AUTO]. */
+fun resolveMapStyle(theme: ThemeMode, systemDark: Boolean, nowMs: Long = nowMillis()): MapStyleMode = when (theme) {
+    ThemeMode.LIGHT -> MapStyleMode.DAY
+    ThemeMode.DUSK -> MapStyleMode.DUSK
+    ThemeMode.DARK -> MapStyleMode.NIGHT
+    ThemeMode.SYSTEM -> if (systemDark) MapStyleMode.NIGHT else MapStyleMode.DAY
+    ThemeMode.AUTO -> {
+        val local = kotlin.time.Instant.fromEpochMilliseconds(nowMs)
+            .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+        val mins = local.hour * 60 + local.minute
+        when {
+            mins in (5 * 60 + 30) until (7 * 60) -> MapStyleMode.DUSK
+            mins in (7 * 60) until (17 * 60 + 30) -> MapStyleMode.DAY
+            mins in (17 * 60 + 30) until (20 * 60 + 30) -> MapStyleMode.DUSK
+            else -> MapStyleMode.NIGHT
+        }
+    }
+}
 
 /** The rounded type, like the iPhone's SF Rounded. */
 val Rounded: FontFamily
@@ -103,21 +128,35 @@ object KType {
 
 @Composable
 fun KiteTheme(content: @Composable () -> Unit) {
-    val dark = when (AppSettings.theme) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
+    val systemDark = isSystemInDarkTheme()
+    var clockTick by remember { mutableLongStateOf(nowMillis()) }
+    LaunchedEffect(AppSettings.theme) {
+        if (AppSettings.theme == ThemeMode.AUTO) {
+            clockTick = nowMillis()
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                clockTick = nowMillis()
+            }
+        }
     }
+    val mapStyle = resolveMapStyle(AppSettings.theme, systemDark, clockTick)
+    val dark = mapStyle.isDark
     val scheme = if (dark) darkColorScheme(
-        primary = Vela.tealLight, onPrimary = Vela.onAccent(true), background = Vela.ground(true),
-        surface = Vela.sheet(true), onSurface = Color.White, onBackground = Color.White,
+        primary = Vela.accent(true), onPrimary = Color.White,
+        primaryContainer = Vela.tonal(true), onPrimaryContainer = Vela.onTonal(true),
+        background = Vela.ground(true), onBackground = Vela.primary(true),
+        surface = Vela.sheet(true), onSurface = Vela.primary(true),
         surfaceVariant = Vela.chip(true), onSurfaceVariant = Vela.muted(true),
         secondaryContainer = Vela.tonal(true), onSecondaryContainer = Vela.onTonal(true),
+        outline = Vela.border(true), outlineVariant = Vela.border(true),
     ) else lightColorScheme(
-        primary = Vela.teal, onPrimary = Color.White, background = Vela.ground(false),
-        surface = Color.White, onSurface = Vela.primary(false), onBackground = Vela.primary(false),
+        primary = Vela.accentText(false), onPrimary = Color.White,
+        primaryContainer = Vela.tonal(false), onPrimaryContainer = Vela.onTonal(false),
+        background = Vela.ground(false), onBackground = Vela.primary(false),
+        surface = Color.White, onSurface = Vela.primary(false),
         surfaceVariant = Vela.chip(false), onSurfaceVariant = Vela.muted(false),
         secondaryContainer = Vela.tonal(false), onSecondaryContainer = Vela.onTonal(false),
+        outline = Vela.border(false), outlineVariant = Vela.border(false),
     )
     val base = Typography()
     val type = Typography(
@@ -134,7 +173,7 @@ fun KiteTheme(content: @Composable () -> Unit) {
         labelMedium = base.labelMedium.copy(fontFamily = Rounded),
         labelSmall = base.labelSmall.copy(fontFamily = Rounded),
     )
-    CompositionLocalProvider(LocalDark provides dark) {
+    CompositionLocalProvider(LocalDark provides dark, LocalMapStyle provides mapStyle) {
         MaterialTheme(colorScheme = scheme, typography = type) {
             CompositionLocalProvider(LocalTextStyle provides TextStyle(fontFamily = Rounded, fontSize = KType.body)) {
                 content()
@@ -375,23 +414,32 @@ fun maneuverIcon(t: ManeuverType): ImageVector = when (t) {
  * isn't possible: the map is drawn by the phone outside Compose.) No shadow: it would show through.
  */
 @Composable
-fun Modifier.glass(shape: Shape): Modifier {
+fun Modifier.glass(shape: Shape, elevation: Dp = 4.dp): Modifier {
     val dark = LocalDark.current
     return this
+        .shadow(elevation, shape)
         .clip(shape)
-        .background(Vela.surface(dark).copy(alpha = if (dark) 0.94f else 0.95f))
-        .border(0.75.dp, Color.White.copy(alpha = if (dark) 0.10f else 0.6f), shape)
+        .background(Vela.surface(dark).copy(alpha = if (dark) 0.96f else 0.98f))
+        .border(1.dp, Vela.border(dark), shape)
 }
 
-/** Round buttons floating on the map (layers, location, compass). */
+/** Floating map control button (layers, parking, compass, voice). */
 @Composable
-fun MapFab(icon: ImageVector, tint: Color? = null, size: Dp = 48.dp, modifier: Modifier = Modifier, label: String? = null, onClick: () -> Unit) {
-    Box(modifier.size(size).glass(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+fun MapFab(
+    icon: ImageVector,
+    tint: Color? = null,
+    size: Dp = 48.dp,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    label: String? = null,
+    onClick: () -> Unit,
+) {
+    Box(modifier.minimumInteractiveComponentSize().size(size).glass(shape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, label, tint = tint ?: primaryText, modifier = Modifier.size(size * 0.46f))
     }
 }
 
-/** Pill buttons in sheets: filled teal for the main one, tonal for the rest. */
+/** Pill buttons in sheets: filled electric blue for the main one, tonal for the rest. */
 @Composable
 fun PillButton(title: String, icon: ImageVector, filled: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val dark = LocalDark.current
@@ -409,7 +457,7 @@ fun PillButton(title: String, icon: ImageVector, filled: Boolean = false, modifi
 
 @Composable
 fun CircleIconButton(icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.size(44.dp).clip(CircleShape).background(Vela.chip(LocalDark.current)).clickable(onClick = onClick),
+    Box(modifier.minimumInteractiveComponentSize().size(44.dp).clip(CircleShape).background(Vela.chip(LocalDark.current)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center) {
         Icon(icon, null, tint = primaryText, modifier = Modifier.size(20.dp))
     }

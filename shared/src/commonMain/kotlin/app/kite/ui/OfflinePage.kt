@@ -60,7 +60,7 @@ fun OfflineSettings(model: AppModel) {
         }
     }
     SettingsGroup(footer = "With no signal, RazorNav still shows the map and the cameras inside the areas you keep.") {
-        SettingsNextRow("Download an area", "Choose it on the map", Icons.Filled.Download, 0x0F766E) {
+        SettingsNextRow("Download an area", "Choose it on the map", Icons.Filled.Download, 0x3B82F6) {
             message = null
             OfflineMaps.picking = true
             model.tab = AppTab.MAP

@@ -42,8 +42,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.kite.*
@@ -55,6 +57,33 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private fun hex(v: Long) = Color(0xFF000000 or v)
+
+private fun iconBadgeTint(color: Long, dark: Boolean): Color {
+    if (!dark) return hex(color)
+    return when (color) {
+        0x334155L, 0x475569L, 0x64748BL, 0x6B7280L -> Color(0xFF94A3B8)
+        0x1D4ED8L, 0x2563EBL, 0x0F766EL, 0x3B82F6L -> Color(0xFF60A5FA)
+        0xC62828L, 0xDC2626L -> Color(0xFFF87171)
+        0x7C3AEDL, 0x9333EAL -> Color(0xFFA78BFA)
+        0x16A34AL -> Color(0xFF4ADE80)
+        0x0284C7L, 0x0891B2L -> Color(0xFF38BDF8)
+        0xEA580CL -> Color(0xFFFB923C)
+        0xF59E0BL -> Color(0xFFFBBF24)
+        else -> hex(color)
+    }
+}
+
+@Composable
+private fun TintedIconBadge(icon: ImageVector, color: Long, size: Dp = 36.dp, iconSize: Dp = 20.dp) {
+    val dark = LocalDark.current
+    val tint = iconBadgeTint(color, dark)
+    Box(
+        Modifier.size(size).clip(CircleShape).background(tint.copy(alpha = if (dark) 0.16f else 0.12f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
+    }
+}
 
 /** The Saved page of the dock: Home and Work as big tiles, then every saved place with its own Go. */
 @Composable
@@ -87,14 +116,15 @@ fun SavedPage(model: AppModel) {
                 }
             }
             s.parking?.let { car ->
-                Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))) {
+                Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
                     SavedRow(car, Icons.Filled.LocalParking, Vela.routeBlue, distance(car), null, ::show, ::go)
                 }
             }
-            // My drives: only once there is one, so a new Kite's Saved page stays as clean as before.
+            // My drives: only once there is one, so a new RazorNav's Saved page stays as clean as before.
             val drives = DriveLog.all
             if (drives.isNotEmpty()) {
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).tap { model.showDrives = true }.padding(horizontal = 16.dp, vertical = 14.dp),
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))
+                    .border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp)).tap { model.showDrives = true }.padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.size(46.dp).clip(CircleShape).background(Vela.tonal(dark)), contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.History, null, tint = Vela.onTonal(dark), modifier = Modifier.size(24.dp))
@@ -113,9 +143,9 @@ fun SavedPage(model: AppModel) {
                     Text("Open any place and tap Save to keep it here.", fontSize = KType.body, color = Vela.muted(dark), textAlign = TextAlign.Center)
                 }
             } else {
-                Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))) {
+                Column(Modifier.clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))) {
                     s.saved.forEachIndexed { i, p ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 78.dp))
+                        if (i > 0) HorizontalDivider(Modifier.padding(start = 78.dp), color = Vela.border(dark))
                         SavedRow(p, Icons.Filled.Bookmark, hex(0xF59E0B), distance(p), { action ->
                             if (action == 0) { newName = TextFieldValue(p.name, TextRange(p.name.length)); renaming = p } else {
                                 s.saved = s.saved.filter { it.id != p.id }
@@ -129,12 +159,12 @@ fun SavedPage(model: AppModel) {
             }
         }
         undo?.let { (text, restore) ->
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 92.dp).padding(horizontal = 16.dp)
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp).padding(horizontal = 16.dp)
                 .clip(CircleShape).background(if (dark) Color(0xFFE2E8F0) else Color(0xFF1E293B)).padding(start = 20.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = if (dark) Color(0xFF0F172A) else Color.White)
                 TextButton({ restore(); undo = null }) {
-                    Text("Undo", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (dark) Vela.teal else Vela.tealLight)
+                    Text("Undo", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = if (dark) Color(0xFF2563EB) else Color(0xFF60A5FA))
                 }
             }
         }
@@ -173,7 +203,9 @@ private fun DrivesPage(model: AppModel) {
                         fontSize = KType.body, color = Vela.muted(dark), modifier = Modifier.padding(vertical = 30.dp, horizontal = 4.dp))
                 }
                 items(drives, key = { it.startMillis }) { d ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Vela.surface(dark)).tap { open = if (open == d) null else d }.padding(16.dp),
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Vela.surface(dark))
+                        .border(1.dp, Vela.border(dark), RoundedCornerShape(22.dp))
+                        .tap { open = if (open == d) null else d }.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -191,9 +223,9 @@ private fun DrivesPage(model: AppModel) {
                 }
                 item {
                     SettingsGroup(footer = "Your drives stay on this phone. They are only ever in a backup file you make yourself.") {
-                        ToggleRow("Keep my drives", Icons.Filled.History, 0x0F766E, AppSettings.driveLog) { AppSettings.driveLog = it }
+                        ToggleRow("Keep my drives", Icons.Filled.History, 0x3B82F6, AppSettings.driveLog) { AppSettings.driveLog = it }
                         if (drives.isNotEmpty()) {
-                            HorizontalDivider(Modifier.padding(start = 55.dp))
+                            HorizontalDivider(Modifier.padding(start = 58.dp), color = Vela.border(dark))
                             Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tap { confirmClear = true }.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 SettingLabel("Remove all drives", Icons.Filled.Delete, 0xDC2626)
                             }
@@ -219,6 +251,7 @@ private fun RowScope.MineTile(model: AppModel, icon: ImageVector, color: Color, 
     var menu by remember { mutableStateOf(false) }
     Box(Modifier.weight(1f)) {
         Column(Modifier.fillMaxWidth().heightIn(min = 118.dp).clip(RoundedCornerShape(24.dp)).background(Vela.surface(dark))
+            .border(1.dp, Vela.border(dark), RoundedCornerShape(24.dp))
             .combinedClickable(onClick = { if (place != null) go(place) else model.picking = kind }, onLongClick = { if (place != null) menu = true })
             .padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(if (place == null) Color.Gray else color), contentAlignment = Alignment.Center) {
@@ -351,25 +384,24 @@ fun SettingsPage(model: AppModel) {
     BackHandler { if (screen != SettingsScreen.MENU) screen = screen.parent else { model.reloadRoutes(); model.tab = AppTab.MAP } }
 }
 
-/** A rounded group of rows, like the iPhone's Settings. */
+/** A rounded group of rows inside a #1A1D24 20.dp card with subtle #252A34 border. */
 @Composable
 fun SettingsGroup(header: String? = null, footer: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val dark = LocalDark.current
-    Column(Modifier.padding(top = 10.dp)) {
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.padding(top = 12.dp)) {
         if (header != null) Text(header.uppercase(), fontSize = KType.caption, fontWeight = FontWeight.SemiBold, color = secondaryText,
-            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Vela.surface(dark))) { content() }
-        if (footer != null) Text(footer, fontSize = KType.caption, color = secondaryText, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp))
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+        Column(Modifier.fillMaxWidth().clip(shape).background(Vela.surface(dark)).border(1.dp, Vela.border(dark), shape)) { content() }
+        if (footer != null) Text(footer, fontSize = KType.caption, color = secondaryText, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
     }
 }
 
-/** A settings row's name with a small coloured icon in front. */
+/** A settings row's name with a soft circular tinted icon badge in front. */
 @Composable
 fun SettingLabel(title: String, icon: ImageVector?, color: Long, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (icon != null) Box(Modifier.size(29.dp).clip(RoundedCornerShape(7.dp)).background(hex(color)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
-        }
+        if (icon != null) TintedIconBadge(icon, color, size = 32.dp, iconSize = 18.dp)
         Text(title, fontSize = KType.body, color = primaryText)
     }
 }
@@ -377,12 +409,25 @@ fun SettingLabel(title: String, icon: ImageVector?, color: Long, modifier: Modif
 @Composable
 fun ToggleRow(title: String, icon: ImageVector?, color: Long, on: Boolean, enabled: Boolean = true, leading: (@Composable () -> Unit)? = null, set: (Boolean) -> Unit) {
     val dark = LocalDark.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tap { if (enabled) set(!on) }.padding(horizontal = 14.dp, vertical = 6.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).tap { if (enabled) set(!on) }.padding(horizontal = 16.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { leading(); Spacer(Modifier.width(10.dp)); Text(title, fontSize = KType.body, color = primaryText, modifier = Modifier.weight(1f)) }
         else SettingLabel(title, icon, color, Modifier.weight(1f))
-        Switch(on, { if (enabled) set(it) }, enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = Vela.accent(dark), checkedThumbColor = Color.White))
+        Switch(
+            checked = on,
+            onCheckedChange = { if (enabled) set(it) },
+            enabled = enabled,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Vela.accent(dark),
+                checkedBorderColor = Vela.accent(dark),
+                uncheckedThumbColor = if (dark) Color(0xFF94A3B8) else Color.White,
+                uncheckedTrackColor = Vela.chip(dark),
+                uncheckedBorderColor = if (dark) Color(0xFF334155) else Color(0xFFCBD5E1),
+                disabledCheckedTrackColor = Vela.accent(dark).copy(alpha = 0.45f),
+                disabledUncheckedTrackColor = Vela.chip(dark).copy(alpha = 0.5f),
+            ),
+        )
     }
 }
 
@@ -406,13 +451,13 @@ fun <T> PickRow(title: String, icon: ImageVector?, color: Long, value: T, option
     // With big text the name and the value don't both fit on one line (it broke "Distance units"
     // letter by letter), so the value goes on its own line under the name.
     if (LocalDensity.current.fontScale > 1.15f) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).tap { open = true }.padding(horizontal = 14.dp, vertical = 8.dp),
+        Column(Modifier.fillMaxWidth().heightIn(min = 54.dp).tap { open = true }.padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             SettingLabel(title, icon, color)
-            picker(Modifier.padding(start = if (icon != null) 41.dp else 0.dp))
+            picker(Modifier.padding(start = if (icon != null) 44.dp else 0.dp))
         }
     } else {
-        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).tap { open = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).tap { open = true }.padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             SettingLabel(title, icon, color, Modifier.weight(1f))
             picker(Modifier)
         }
@@ -420,18 +465,23 @@ fun <T> PickRow(title: String, icon: ImageVector?, color: Long, value: T, option
 }
 
 @Composable
-private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 55.dp))
+private fun RowDivider() = HorizontalDivider(Modifier.padding(start = 60.dp), color = Vela.border(LocalDark.current))
 
 @Composable
 private fun SettingsMenu(open: (SettingsScreen) -> Unit) {
+    val dark = LocalDark.current
     val s = AppSettings
     @Composable
     fun item(sc: SettingsScreen, detail: String?, value: String?, icon: ImageVector, color: Long, last: Boolean = false) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).tap { open(sc) }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(hex(color)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
-            }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 66.dp)
+                .testTag("settings_row_${sc.name.lowercase()}")
+                .tap { open(sc) }
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            TintedIconBadge(icon, color, size = 38.dp, iconSize = 20.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(sc.title, fontSize = KType.body, fontWeight = FontWeight.Bold, color = primaryText)
                 if (detail != null) Text(detail, fontSize = KType.subheadline, color = secondaryText, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -439,11 +489,11 @@ private fun SettingsMenu(open: (SettingsScreen) -> Unit) {
             if (value != null) Text(value, fontSize = KType.subheadline, color = secondaryText)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = secondaryText)
         }
-        if (!last) HorizontalDivider(Modifier.padding(start = 64.dp))
+        if (!last) HorizontalDivider(Modifier.padding(start = 68.dp), color = Vela.border(dark))
     }
     // Things for the drive first, the app's own bits after.
     SettingsGroup("While driving") {
-        item(SettingsScreen.DRIVING, "Routes, tolls, clean air", null, Icons.Filled.DirectionsCar, 0x0F766E)
+        item(SettingsScreen.DRIVING, "Routes, tolls, clean air", null, Icons.Filled.DirectionsCar, 0x3B82F6)
         item(SettingsScreen.CAMERAS, "Warnings and map", null, Icons.Filled.PhotoCamera, 0xDC2626)
         item(SettingsScreen.WAZE, if (WazeAlert.Kind.POLICE in Waze.shares) "Police, crashes" else "Closures, aircraft",
             if (s.wazeOn) "On" else "Off", Icons.Filled.Warning, 0x7C3AED)
@@ -452,7 +502,7 @@ private fun SettingsMenu(open: (SettingsScreen) -> Unit) {
     SettingsGroup("The app") {
         item(SettingsScreen.MAP, "Theme, units, zoom", null, Icons.Filled.Map, 0x334155)
         item(SettingsScreen.PLACES, null, null, Icons.Filled.Home, 0x16A34A)
-        item(SettingsScreen.OFFLINE, "The map with no signal", OfflineMaps.rows.size.takeIf { it > 0 }?.toString(), Icons.Filled.Download, 0x0F766E)
+        item(SettingsScreen.OFFLINE, "The map with no signal", OfflineMaps.rows.size.takeIf { it > 0 }?.toString(), Icons.Filled.Download, 0x3B82F6)
         item(SettingsScreen.SMART, "Ask in your own words", if (s.smartFind) "On" else "Off", Icons.Filled.AutoAwesome, 0x7C3AED)
         item(SettingsScreen.BACKUP, "Move phones, bring old places", null, Icons.Filled.SaveAlt, 0x0891B2)
         item(SettingsScreen.PRIVACY, null, if (s.noGoogle) "No Google" else null, Icons.Filled.Lock, 0x475569)
@@ -464,7 +514,7 @@ private fun SettingsMenu(open: (SettingsScreen) -> Unit) {
 private fun DrivingSettings() {
     val s = AppSettings
     SettingsGroup {
-        PickRow("Default travel mode", Icons.Filled.DirectionsCar, 0x2563EB, s.defaultMode, TravelMode.entries.toList(), { it.label }) { s.defaultMode = it }
+        PickRow("Default travel mode", Icons.Filled.DirectionsCar, 0x3B82F6, s.defaultMode, TravelMode.entries.toList(), { it.label }) { s.defaultMode = it }
     }
     SettingsGroup("Routes") {
         ToggleRow("Avoid tolls", Icons.Filled.Toll, 0xF59E0B, s.avoidTolls) { s.avoidTolls = it }
@@ -480,10 +530,10 @@ private fun DrivingSettings() {
     SettingsGroup(footer = "With RazorNav open and no route, the driving view comes up by itself once you're going faster than about 15 mph, " +
         "with cameras, the speed limit and the road's name. It goes back to the map after a couple of minutes parked. " +
         "Turn this off if you're often a passenger.") {
-        ToggleRow("Driving view when I set off", Icons.Filled.DirectionsCar, 0x0F766E, s.autoDrive) { s.autoDrive = it }
+        ToggleRow("Driving view when I set off", Icons.Filled.DirectionsCar, 0x3B82F6, s.autoDrive) { s.autoDrive = it }
     }
     SettingsGroup("Voice") {
-        ToggleRow("Voice guidance", Icons.AutoMirrored.Filled.VolumeUp, 0x0F766E, s.voice) {
+        ToggleRow("Voice guidance", Icons.AutoMirrored.Filled.VolumeUp, 0x3B82F6, s.voice) {
             // Switched here it means everything or nothing: "Alerts only" is the drive screen's button.
             s.voice = it; s.voiceAlertsOnly = false
         }
@@ -524,11 +574,11 @@ private fun LiveCamSettings() {
             RowDivider()
             ToggleRow("Scenic webcams", Icons.Filled.Landscape, 0x7C3AED, s.liveWebcams && WindyKey.present, enabled = WindyKey.present) { s.liveWebcams = it }
             RowDivider()
-            ToggleRow("Cameras on your route", Icons.Filled.Directions, 0x0F766E, s.liveCamsOnRoute) { s.liveCamsOnRoute = it }
+            ToggleRow("Cameras on your route", Icons.Filled.Directions, 0x3B82F6, s.liveCamsOnRoute) { s.liveCamsOnRoute = it }
         }
         LiveCamStore.status?.let { st ->
             SettingsGroup {
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Camera list", fontSize = KType.body, color = primaryText, modifier = Modifier.weight(1f))
                     Text(st, fontSize = KType.body, color = secondaryText)
                 }
@@ -545,12 +595,12 @@ private fun MapSettings() {
         RowDivider()
         PickRow("Distance units", Icons.Filled.Straighten, 0x0891B2, s.units, UnitsMode.entries.toList(), { it.label }) { s.units = it }
         RowDivider()
-        ToggleRow("Parking button on the map", Icons.Filled.LocalParking, 0x2563EB, s.parkingButton) { s.parkingButton = it }
+        ToggleRow("Parking button on the map", Icons.Filled.LocalParking, 0x3B82F6, s.parkingButton) { s.parkingButton = it }
     }
     SettingsGroup(header = "While driving",
         footer = "RazorNav still zooms in for turns and out on long roads. Closer shows the streets bigger; Wider shows more road ahead. Normal is the default.") {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SettingLabel("Map zoom while driving", Icons.Filled.ZoomIn, 0x0F766E)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SettingLabel("Map zoom while driving", Icons.Filled.ZoomIn, 0x3B82F6)
             Segmented(MapZoom.entries.toList(), s.mapZoom, { it.title }) { s.mapZoom = it }
         }
     }
@@ -560,7 +610,7 @@ private fun MapSettings() {
 @Composable
 fun <T> Segmented(options: List<T>, value: T, label: (T) -> String, set: (T) -> Unit) {
     val dark = LocalDark.current
-    Row(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(10.dp)).background(Vela.chip(dark)).padding(2.dp)) {
+    Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(10.dp)).background(Vela.chip(dark)).padding(2.dp)) {
         options.forEach { o ->
             val on = o == value
             Box(Modifier.weight(1f).fillMaxHeight().then(if (on) Modifier.shadow(1.dp, RoundedCornerShape(8.dp)) else Modifier)
@@ -608,13 +658,13 @@ private fun AboutSettings(openDiagnostics: () -> Unit, openCredits: () -> Unit) 
         }
     }
     SettingsGroup {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text("Version", fontSize = KType.body, color = primaryText, modifier = Modifier.weight(1f))
             Text(Phone.appVersion.substringBefore(" ("), color = secondaryText)
         }
-        HorizontalDivider()
+        HorizontalDivider(color = Vela.border(dark))
         Text("RazorNav on GitHub", fontSize = KType.body, color = Vela.accentText(dark),
-            modifier = Modifier.fillMaxWidth().tap { Phone.open("https://github.com/Lanc-City/RazorNav-6.0") }.padding(horizontal = 14.dp, vertical = 14.dp))
+            modifier = Modifier.fillMaxWidth().tap { Phone.open("https://github.com/Lanc-City/RazorNav-6.0") }.padding(horizontal = 16.dp, vertical = 14.dp))
     }
     SettingsGroup(footer = "Diagnostics makes a small file to send with a bug report.") {
         next("Share diagnostics", Icons.Filled.BugReport, 0x64748B, openDiagnostics)
@@ -623,27 +673,27 @@ private fun AboutSettings(openDiagnostics: () -> Unit, openCredits: () -> Unit) 
     }
 }
 
-/** Settings › About › Credits and licences: who Kite's maps, data and code come from. */
+/** Settings › About › Credits and licences: who RazorNav's maps, data and code come from. */
 @Composable
 private fun CreditsSettings() {
     val dark = LocalDark.current
     @Composable
     fun link(text: String, url: String) {
-        Text(text, fontSize = KType.body, color = Vela.accentText(dark), modifier = Modifier.fillMaxWidth().tap { Phone.open(url) }.padding(horizontal = 14.dp, vertical = 14.dp))
+        Text(text, fontSize = KType.body, color = Vela.accentText(dark), modifier = Modifier.fillMaxWidth().tap { Phone.open(url) }.padding(horizontal = 16.dp, vertical = 14.dp))
     }
     SettingsGroup("Maps and data") {
         Text("Map \u00A9 OpenFreeMap, OpenMapTiles, OpenStreetMap contributors. Routing \u00A9 FOSSGIS OSRM. Imagery \u00A9 Esri.",
-            fontSize = KType.subheadline, color = primaryText, modifier = Modifier.padding(14.dp))
-        HorizontalDivider()
+            fontSize = KType.subheadline, color = primaryText, modifier = Modifier.padding(16.dp))
+        HorizontalDivider(color = Vela.border(dark))
         link("UK road camera list from OpenHighways (MIT)", "https://github.com/JamesDillonDev/openhighways")
-        HorizontalDivider()
+        HorizontalDivider(color = Vela.border(dark))
         link("Webcams provided by Windy.com", "https://www.windy.com/webcams")
     }
     SettingsGroup("Code", footer = "RazorNav is free software under the GPL-3.0.") {
         link("Live Waze reports the way SABRE Plus gets them (MIT)", "https://github.com/nicglazkov/highway-radar-sabre-plus")
-        HorizontalDivider()
+        HorizontalDivider(color = Vela.border(dark))
         link("Ideas from Ausbloke's Kite fork", "https://github.com/NotDiscordOfficial/kite-maps")
-        HorizontalDivider()
+        HorizontalDivider(color = Vela.border(dark))
         link("Google search and route reading built on Vela Maps (GPL-3.0)", "https://github.com/PimpinPumpkin/Vela")
     }
 }
@@ -708,10 +758,11 @@ private fun WazeSettings() {
         ToggleRow("Use Waze reports", null, 0, s.waze, enabled = !s.noGoogle) { s.waze = it }
     }
     if (s.wazeOn) {
+        val dark = LocalDark.current
         SettingsGroup("Show and warn about") {
             // Only what Waze still shares: no switches that can't do anything.
             kinds.filter { it.first in Waze.shares }.forEachIndexed { i, (k, label) ->
-                if (i > 0) HorizontalDivider(Modifier.padding(start = 50.dp))
+                if (i > 0) HorizontalDivider(Modifier.padding(start = 52.dp), color = Vela.border(dark))
                 ToggleRow(label, null, 0, k in s.wazeKinds, leading = { WazeBadge(k, 26.dp) }) { on ->
                     s.wazeKinds = if (on) s.wazeKinds + k else s.wazeKinds - k
                 }
@@ -719,24 +770,24 @@ private fun WazeSettings() {
         }
         SettingsGroup("Alerts", "While navigating, a card pops up for reports on your route, only ones made by drivers going your way.") {
             ToggleRow("Show reports on the map", null, 0, s.wazeOnMap) { s.wazeOnMap = it }
-            HorizontalDivider()
+            HorizontalDivider(color = Vela.border(dark))
             ToggleRow("Chime and say them while navigating", null, 0, s.wazeVoice) { s.wazeVoice = it }
-            HorizontalDivider()
+            HorizontalDivider(color = Vela.border(dark))
             PickRow("Ignore reports older than", null, 0, s.wazeMaxAge, ages.map { it.first }, { v -> ages.first { it.first == v }.second }) { s.wazeMaxAge = it }
         }
         if (WazeAlert.Kind.POLICE in Waze.shares) {
-            SettingsGroup(footer = "Heat map: where police get reported most, across the whole UK, from Highway Radar's own map (built from its drivers' reports; it may stop working one day). Risk score: low, medium or high for the road ahead (counting reports made at this time of day most), from the Waze reports Kite remembers on this phone, for 90 days and never anywhere else.") {
+            SettingsGroup(footer = "Heat map: where police get reported most, across the whole UK, from Highway Radar's own map (built from its drivers' reports; it may stop working one day). Risk score: low, medium or high for the road ahead (counting reports made at this time of day most), from the Waze reports RazorNav remembers on this phone, for 90 days and never anywhere else.") {
                 ToggleRow("Police heat map", null, 0, s.wazeHeatmap) { s.wazeHeatmap = it }
-                HorizontalDivider()
+                HorizontalDivider(color = Vela.border(dark))
                 ToggleRow("Police risk score while driving", null, 0, s.policeRisk) { s.policeRisk = it }
-                HorizontalDivider()
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
+                HorizontalDivider(color = Vela.border(dark))
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text("Police reports remembered", fontSize = KType.body, color = primaryText, modifier = Modifier.weight(1f))
                     Text("$remembered", color = secondaryText)
                 }
                 if (remembered > 0) {
-                    HorizontalDivider()
-                    Text("Forget them all", fontSize = KType.body, color = Vela.closed, modifier = Modifier.fillMaxWidth().tap { confirmClear = true }.padding(14.dp))
+                    HorizontalDivider(color = Vela.border(dark))
+                    Text("Forget them all", fontSize = KType.body, color = Vela.closed, modifier = Modifier.fillMaxWidth().tap { confirmClear = true }.padding(16.dp))
                 }
             }
         }
@@ -770,6 +821,12 @@ fun LayersSheet(liveCount: Int? = null, close: () -> Unit) {
                 LayerTile("Default", !s.satellite, { Icon(Icons.Outlined.Map, null, tint = primaryText, modifier = Modifier.size(28.dp)) }) { s.satellite = false }
                 LayerTile("Satellite", s.satellite, { Icon(Icons.Filled.Public, null, tint = primaryText, modifier = Modifier.size(28.dp)) }) { s.satellite = true }
             }
+            Text("Map theme", fontSize = KType.subheadline, fontWeight = FontWeight.SemiBold, color = secondaryText)
+            Segmented(
+                listOf(ThemeMode.AUTO, ThemeMode.LIGHT, ThemeMode.DUSK, ThemeMode.DARK),
+                s.theme,
+                { when (it) { ThemeMode.AUTO -> "Auto"; ThemeMode.LIGHT -> "Day"; ThemeMode.DUSK -> "Dusk"; ThemeMode.DARK -> "Night"; else -> it.label } },
+            ) { s.theme = it }
             Text("Map details", fontSize = KType.subheadline, fontWeight = FontWeight.SemiBold, color = secondaryText)
             val tiles = mutableListOf<@Composable () -> Unit>()
             @Composable fun ic(v: ImageVector) = Icon(v, null, tint = primaryText, modifier = Modifier.size(28.dp))

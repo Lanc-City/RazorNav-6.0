@@ -42,6 +42,9 @@ actual fun cacheDir(): String = AndroidHost.app.cacheDir.path
 
 actual fun filesDir(): String = AndroidHost.app.filesDir.path
 
+actual fun readAsset(name: String): ByteArray? =
+    runCatching { AndroidHost.app.assets.open(name).use { it.readBytes() } }.getOrNull()
+
 actual fun klog(tag: String, message: String) { Log.i(tag, message) }
 
 actual fun systemCountry(): String = Locale.getDefault().country

@@ -114,7 +114,20 @@ object MapIcons {
     private fun teal(dark: Boolean) = if (dark) c(0x6AD2C0) else c(0x19B5A2)
     private val markerInk = c(0x0E1522)
 
+    private val googlePoiPins = listOf(
+        Triple("gpin_dining", Icons.Filled.Restaurant, 0xD97706L),
+        Triple("gpin_shopping", Icons.Filled.ShoppingBag, 0x1A73E8L),
+        Triple("gpin_medical", Icons.Filled.LocalHospital, 0xD93025L),
+        Triple("gpin_park", Icons.Filled.Park, 0x188038L),
+        Triple("gpin_lodging", Icons.Filled.Hotel, 0x9334E6L),
+        Triple("gpin_attraction", Icons.Filled.Museum, 0x007B83L),
+        Triple("gpin_fuel", Icons.Filled.LocalGasStation, 0x5F6368L),
+        Triple("gpin_transit", Icons.Filled.DirectionsTransit, 0x5F6368L),
+        Triple("gpin_default", Icons.Filled.Place, 0x70757AL),
+    )
+
     fun register(style: Style, dark: Boolean) {
+        for ((id, icon, hex) in googlePoiPins) style.addImage(id, googlePoiPin(icon, c(hex), dark))
         for (k in kinds) style.addImage(k.name, smallMarker(k.icon, soft(k.color)))
         style.addImage("cat-default", smallMarker(Icons.Filled.Place, c(0xFF7A6B)))
         style.addImage("pin-selected", bigMarker(teal(dark)) { cv -> cv.drawCircle(22f, 21f, 5.5f, paint(markerInk)) })
@@ -197,6 +210,14 @@ object MapIcons {
         cv.scale(1.15f, 1.15f)
         markerBody(cv, color)
         glyph(cv)
+    }
+
+    /** Circular Google-style POI pin with a subtle shadow, crisp white ring, colored disc, and white vector glyph. */
+    private fun googlePoiPin(icon: ImageVector, color: Int, dark: Boolean) = image(24f, 25f) { cv ->
+        cv.drawCircle(12f, 13f, 11f, paint(c(0x000000, if (dark) 0.35f else 0.22f)))
+        cv.drawCircle(12f, 12f, 11f, paint(Color.WHITE))
+        cv.drawCircle(12f, 12f, 9.4f, paint(color))
+        drawIcon(cv, icon, RectF(6.2f, 6.2f, 17.8f, 17.8f), Color.WHITE)
     }
 
     private fun speedCameraGlyph(cv: IconCanvas, fg: Int, bg: Int) {

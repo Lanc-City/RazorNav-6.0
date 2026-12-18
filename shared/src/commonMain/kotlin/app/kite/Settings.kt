@@ -7,7 +7,19 @@ import app.kite.core.*
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
-enum class ThemeMode(val label: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+enum class MapStyleMode(val assetFile: String, val isDark: Boolean, val label: String) {
+    DAY("razornav_day.json", false, "Day"),
+    DUSK("razornav_dusk.json", true, "Dusk"),
+    NIGHT("razornav_night.json", true, "Night"),
+}
+
+enum class ThemeMode(val label: String) {
+    AUTO("Auto (time of day)"),
+    SYSTEM("System"),
+    LIGHT("Day"),
+    DUSK("Dusk"),
+    DARK("Night"),
+}
 
 enum class UnitsMode(val label: String) {
     AUTO("Automatic"), METRIC("Kilometers"), IMPERIAL("Miles and feet"), YARDS("Miles and yards (UK)")
@@ -91,7 +103,7 @@ object AppSettings {
     private fun places(key: String) = Pref(key, { p -> p.getString(key)?.let { PlaceCodec.decodeList(it) } ?: emptyList() },
         { e, v -> e.putString(key, PlaceCodec.encodeList(v)) })
 
-    var theme: ThemeMode by Pref("theme", { p -> ThemeMode.entries.firstOrNull { it.name == p.getString("theme") } ?: ThemeMode.SYSTEM },
+    var theme: ThemeMode by Pref("theme", { p -> ThemeMode.entries.firstOrNull { it.name == p.getString("theme") } ?: ThemeMode.AUTO },
         { e, v -> e.putString("theme", v.name) })
     var units: UnitsMode by Pref("units", { p -> UnitsMode.entries.firstOrNull { it.name == p.getString("units") } ?: UnitsMode.AUTO },
         { e, v -> e.putString("units", v.name) })

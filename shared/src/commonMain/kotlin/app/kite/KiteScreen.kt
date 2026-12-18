@@ -3,13 +3,9 @@ package app.kite
 import androidx.compose.animation.*
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import org.jetbrains.compose.resources.painterResource
-import app.kite.resources.Res
-import app.kite.resources.kite_logo
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -237,7 +233,7 @@ private object MapFixLink {
 @Composable
 fun KiteMapEffects(model: AppModel, kiteMap: KiteMap) {
     val s = AppSettings
-    val dark = LocalDark.current
+    val styleMode = LocalMapStyle.current
     // The map's own location dot follows the same fixes the drive uses.
     DisposableEffect(Unit) {
         // Counted, not stacked: when the map moves between the phone and a car's screen, both are here for a moment.
@@ -252,7 +248,7 @@ fun KiteMapEffects(model: AppModel, kiteMap: KiteMap) {
             if (--MapFixLink.users == 0) { LocationService.onUpdate = MapFixLink.base; LocationService.onHeading = null; MapFixLink.base = null }
         }
     }
-    LaunchedEffect(dark) { kiteMap.applyDark(dark) }
+    LaunchedEffect(styleMode) { kiteMap.applyStyleMode(styleMode) }
 
     // Redraw the map's layers whenever anything they show changes.
     LaunchedEffect(Unit) {
@@ -270,8 +266,9 @@ fun KiteMapEffects(model: AppModel, kiteMap: KiteMap) {
 @Composable
 fun KiteMapView(model: AppModel, kiteMap: KiteMap, modifier: Modifier) {
     val density = LocalDensity.current.density
+    val styleMode = LocalMapStyle.current
     remember(density) { MapIcons.density = density; 0 }
-    LaunchedEffect(Unit) { kiteMap.buildStyle() }
+    LaunchedEffect(styleMode) { kiteMap.buildStyle(styleMode) }
     val state = rememberMapState(baseStyle = kiteMap.baseStyle,
         initialCameraPosition = CameraPosition(center = Position(-0.1278, 51.5074), zoom = 11.0))
     val scope = rememberCoroutineScope()
@@ -324,13 +321,18 @@ fun KiteMapView(model: AppModel, kiteMap: KiteMap, modifier: Modifier) {
 @Composable
 private fun MapCover(visible: Boolean) {
     val dark = LocalDark.current
+    val styleMode = LocalMapStyle.current
+    val coverColor = when (styleMode) {
+        MapStyleMode.DAY -> Color(0xFFF8F9FA)
+        MapStyleMode.DUSK -> Color(0xFF1E2433)
+        MapStyleMode.NIGHT -> Color(0xFF171C26)
+    }
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut(tween(350))) {
         // The faint Kite breathes slowly (a calm fade up and down) so it is clear the map is on its way.
         val breath by rememberInfiniteTransition().animateFloat(0.15f, 0.55f,
             infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-        Box(Modifier.fillMaxSize().background(Color(if (dark) 0xFF1A1F2E else 0xFFEEF0F4)), contentAlignment = Alignment.Center) {
-            Image(painterResource(Res.drawable.kite_logo), null,
-                Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).alpha(if (dark) breath else breath + 0.15f))
+        Box(Modifier.fillMaxSize().background(coverColor), contentAlignment = Alignment.Center) {
+            RazorNavBadge(Modifier.size(56.dp).alpha(if (dark) breath else breath + 0.15f))
         }
     }
 }
@@ -348,8 +350,8 @@ private fun MapCredits(modifier: Modifier, dock: Boolean) {
     }
     val credits by remember(map.style) { derivedStateOf { map.style.attributions() } }
     if (credits.isEmpty()) return
-    // Opened on the map tab, the credits lift above the tab bar so they can be read.
-    Row(modifier.padding(bottom = if (open && dock) 80.dp else 8.dp).background(if (open) AttributionDefaults.ContainerColor else Color.Transparent, RoundedCornerShape(24.dp))
+    // Opened or closed on the map tab, keep the attribution button above the full-width bottom bar.
+    Row(modifier.padding(bottom = if (dock) (if (open) 96.dp else 90.dp) else 8.dp).background(if (open) AttributionDefaults.ContainerColor else Color.Transparent, RoundedCornerShape(24.dp))
         .pointerInput(Unit) {}, verticalAlignment = Alignment.CenterVertically) {
         AttributionDefaults.button { open = !open }
         if (open) AttributionLinks(credits, Modifier.padding(end = 16.dp, top = 8.dp, bottom = 8.dp))

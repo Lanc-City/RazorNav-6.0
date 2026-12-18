@@ -123,7 +123,7 @@ fun BackupSettings(model: AppModel) {
     }
 
     SettingsGroup("Move or keep safe", footer = "One small file with Home, Work, your saved places, your drives and every setting. Keep it anywhere, or send it to your other phone and put it back there.") {
-        next("Save a backup file", "Share or save it where you like", Icons.Filled.SaveAlt, 0x0F766E) {
+        next("Save a backup file", "Share or save it where you like", Icons.Filled.SaveAlt, 0x3B82F6) {
             // In the one folder Kite may share files from (on Android, any other place and the share sheet never opens).
             val path = cacheDir() + "/shared/RazorNav backup.json"
             val text = Backup.encode(AppSettings.exportValues(), Phone.appVersion.substringBefore(" ("), nowMillis(), DriveLog.all.map { it.toMap() })

@@ -118,3 +118,6 @@ fun toRadians(deg: Double): Double = deg * kotlin.math.PI / 180.0
 
 /** A folder for files Kite keeps (police history...); not cleared by the phone. */
 expect fun filesDir(): String
+
+/** Reads a bundled asset file (such as a MapLibre style JSON) from the app package. */
+expect fun readAsset(name: String): ByteArray?

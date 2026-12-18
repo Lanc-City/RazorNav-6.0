@@ -43,11 +43,16 @@ class KiteMap(private val model: AppModel) {
         private fun hex(l: Long) = fmt("#%06X", l and 0xFFFFFF)
     }
 
+    var styleMode = MapStyleMode.NIGHT
+        private set
     var dark = true
         private set
+    private var builtMode: MapStyleMode? = null
+    private var usingCustomStyle = false
+    private val parsedBaseStyles = mutableMapOf<MapStyleMode, Map<String, Any?>>()
     private var map: MapHandle? = null
     private var style: Style? = null
-    /** The style the map loads: empty until Kite's is ready, then Kite's (built once per launch). */
+    /** The style the map loads: empty until Kite's is ready, then Kite's. */
     private val emptyStyle = BaseStyle.Json("{\"version\":8,\"sources\":{},\"layers\":[]}")
     var baseStyle by mutableStateOf<BaseStyle>(emptyStyle)
         private set
@@ -81,8 +86,8 @@ class KiteMap(private val model: AppModel) {
     private val routeOut get() = if (dark) 0x0A0F1AL else 0x16324AL
     /** The dark edge round the route, the turn chevrons and Kite's pills. */
     private val routeInk get() = if (dark) 0x0E1522L else 0x0B5E55L
-    /** Slow traffic on the route: amber, red, dark red. */
-    private val jamColors get() = if (dark) listOf(0xFFB547L, 0xFF5D5DL, 0xD93A4AL) else listOf(0xF59E0BL, 0xEF4444L, 0xB91C1CL)
+    /** Google Maps-style traffic colors: green (free-flowing/light), amber (moderate), red (heavy), dark crimson (stopped/closed). */
+    private val trafficColors = listOf(0x34A853L, 0xF59E0BL, 0xEA4335L, 0x991B1BL)
     /** The stretch of route just ahead of the car that carries the soft-ended traffic colours: how long it is. */
     private var flowLen = 0.0
     private var flowJob: Job? = null
@@ -133,48 +138,62 @@ class KiteMap(private val model: AppModel) {
     private fun now() = nowMillis()
 
     /**
-     * Builds Kite's style once: Liberty (fresh, or the copy saved last time when offline) with
-     * Kite's layers and colours, then hands it to the map to load.
+     * Builds Kite's style from the bundled Day, Dusk, or Night JSON asset (falling back to cached
+     * Liberty only if unavailable), then hands it to the map to load.
      */
-    fun buildStyle() {
-        if (building != null || style != null) return
+    fun buildStyle(mode: MapStyleMode = styleMode, force: Boolean = false) {
+        if (!force && (building != null || style != null)) return
+        if (force && builtMode == mode && (building != null || style != null)) return
+        building?.cancel()
+        builtMode = mode
+        styleMode = mode
+        dark = mode.isDark
         building = scope.launch {
-            val cache = cacheDir() + "/liberty-style.json"
-            // The copy saved last time (or the one kept with the offline maps) is used straight
-            // away, so the map never waits on the internet to start; a fresh copy is fetched
-            // alongside for next time.
-            var base: Map<String, Any?>? = withContext(Dispatchers.Default) {
-                (Disk.read(cache) ?: OfflineMaps.keptStyle())?.let { Json.obj(it) }
-            }
-            if (base != null) {
-                scope.launch(Dispatchers.Default) {
-                    runCatching { Http.get(STYLE_URL).takeIf { it.code == 200 }?.body }.getOrNull()
-                        ?.takeIf { Json.obj(it) != null }?.let { Disk.write(cache, it) }
+            val assetBase = parsedBaseStyles[mode] ?: withContext(Dispatchers.Default) {
+                readAsset(mode.assetFile)?.let { Json.obj(it) }
+            }?.also { parsedBaseStyles[mode] = it }
+            var base = assetBase
+            usingCustomStyle = base != null
+            if (base == null) {
+                val cache = cacheDir() + "/liberty-style.json"
+                base = withContext(Dispatchers.Default) {
+                    (Disk.read(cache) ?: OfflineMaps.keptStyle())?.let { Json.obj(it) }
                 }
-            }
-            for (attempt in 0 until 20) {
-                if (base != null) break
-                val fresh = withContext(Dispatchers.Default) {
-                    runCatching { Http.get(STYLE_URL).takeIf { it.code == 200 }?.body }.getOrNull()
+                if (base != null) {
+                    scope.launch(Dispatchers.Default) {
+                        runCatching { Http.get(STYLE_URL).takeIf { it.code == 200 }?.body }.getOrNull()
+                            ?.takeIf { Json.obj(it) != null }?.let { Disk.write(cache, it) }
+                    }
                 }
-                base = fresh?.let { Json.obj(it) }?.also { Disk.write(cache, fresh) }
-                    ?: Disk.read(cache)?.let { Json.obj(it) }
-                    ?: OfflineMaps.keptStyle()?.let { Json.obj(it) }
-                if (base != null) break
-                delay(min(30_000L, 2_000L * (attempt + 1)))
+                for (attempt in 0 until 20) {
+                    if (base != null) break
+                    val fresh = withContext(Dispatchers.Default) {
+                        runCatching { Http.get(STYLE_URL).takeIf { it.code == 200 }?.body }.getOrNull()
+                    }
+                    base = fresh?.let { Json.obj(it) }?.also { Disk.write(cache, fresh) }
+                        ?: Disk.read(cache)?.let { Json.obj(it) }
+                        ?: OfflineMaps.keptStyle()?.let { Json.obj(it) }
+                    if (base != null) break
+                    delay(min(30_000L, 2_000L * (attempt + 1)))
+                }
             }
             val online = Connectivity.online
             // With offline maps on the phone, the map asks for the same issue of tiles they hold.
             val b = OfflineMaps.styleFor(base ?: return@launch, online)
             val st = Style(b)
-            for (l in st.layers) if (l.isSymbol) originalLabels[l.id] = Triple(l.textColor, l.textHaloColor, l.textHaloWidth)
+            originalLabels.clear()
+            if (!usingCustomStyle) {
+                for (l in st.layers) if (l.isSymbol) originalLabels[l.id] = Triple(l.textColor, l.textHaloColor, l.textHaloWidth)
+            }
             MapStyler.reset()
             MapIcons.register(st, dark)
             addVelaLayers(st)
+            style?.detach()
             style = st
             styleReady = false
             repaint(force = true)
             baseStyle = BaseStyle.Json(st.json())
+            building = null
         }
     }
 
@@ -216,7 +235,8 @@ class KiteMap(private val model: AppModel) {
         m.style = st
         styleReady = true
         styledDriving = null; styledNavigating = null
-        trafficDimmed = null; lastResultsKey = ""; lastRouteKey = ""; lastMineKey = ""; lastPuckKey = ""; lastHeadKey = ""; lastNextRoadKey = ""; lastCameraKey = ""; lastSignalsKey = ""; lastCrossingsKey = ""; lastWazeKey = ""; lastLiveKey = ""; lastMeKey = ""
+        railBox = null; liveCamBox = null
+        trafficDimmed = null; lastResultsKey = ""; lastRouteKey = ""; lastMineKey = ""; lastPuckKey = ""; lastHeadKey = ""; lastNextRoadKey = ""; lastRoadNameKey = ""; lastCameraKey = ""; lastSignalsKey = ""; lastCrossingsKey = ""; lastWazeKey = ""; lastLiveKey = ""; lastMeKey = ""
         LocationService.last?.let { pushFix(it) }
         render()
         loadCameras(m); loadWazeCameras(m); loadWaze(m); loadLiveCams(m)
@@ -308,19 +328,20 @@ class KiteMap(private val model: AppModel) {
         m.moveCamera(CameraUpdateFactory.newLatLngZoom(f.coord, 15.0))
     }
 
-    fun applyDark(d: Boolean) {
-        if (dark == d) return
-        dark = d
-        repaint()
+    fun applyStyleMode(mode: MapStyleMode) {
+        if (builtMode == mode && (style != null || building != null)) return
+        buildStyle(mode, force = true)
     }
 
     private fun repaint(force: Boolean = false) {
         val style = style ?: return
         if (!styleReady && !force) return
-        if (!dark) {
-            for (l in style.layers) if (l.isSymbol) originalLabels[l.id]?.let { l.setProperties(it.first, it.second, it.third) }
+        if (!usingCustomStyle) {
+            if (!dark) {
+                for (l in style.layers) if (l.isSymbol) originalLabels[l.id]?.let { l.setProperties(it.first, it.second, it.third) }
+            }
+            MapStyler.apply(style, dark)
         }
-        MapStyler.apply(style, dark)
         // Kite's own marks follow night and day too: the pictures, then the colours set when the layers were made.
         MapIcons.register(style, dark)
         style.getLayer("vela-route-done")?.setProperties(lineColor(c(if (dark) 0x3F4A63 else 0xB5BCC9)))
@@ -334,7 +355,9 @@ class KiteMap(private val model: AppModel) {
             lineGradient(interpolate(linear(), lineProgress(), stop(0, color(c(routeFill))), stop(1, color(c(routeFill))))))
         for (id in listOf("vela-puck-circle", "vela-dest-ring")) style.getLayer(id)?.setProperties(circleColor(c(routeFrom)))
         style.getLayer("vela-route-bubble-0")?.setProperties(textColor(if (dark) Color.WHITE else c(0x1F2635)))
-        jamColors.forEachIndexed { i, col -> style.getLayer("vela-route-traffic-${i + 1}")?.setProperties(lineColor(c(col))) }
+        trafficColors.forEachIndexed { i, col ->
+            style.getLayer("vela-route-traffic-$i")?.setProperties(lineColor(c(col)), lineBlur(0f))
+        }
         style.getLayer("vela-rail-case")?.setProperties(lineColor(if (dark) c(0x000000, 0.9f) else c(0xFFFFFF, 0.9f)))
         val text = if (dark) c(0xE8EAED) else c(0x202124)
         val halo = if (dark) c(0x0B1526) else Color.WHITE
@@ -381,7 +404,7 @@ class KiteMap(private val model: AppModel) {
         style.addSource(RasterSource("vela-sat", "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             19, "Imagery © Esri"))
         val satLayer = RasterLayer("vela-sat", "vela-sat").withProperties(visibility(Property.NONE))
-        style.layers.firstOrNull { it.id.startsWith("tunnel_") }?.let { style.addLayerBelow(satLayer, it.id) } ?: style.addLayer(satLayer)
+        style.layers.firstOrNull { it.id.startsWith("tunnel_") || it.id.startsWith("road_") }?.let { style.addLayerBelow(satLayer, it.id) } ?: style.addLayer(satLayer)
 
         style.addSource(RasterSource("vela-terrain", "https://services.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
             16, "Hillshade © Esri"))
@@ -401,7 +424,8 @@ class KiteMap(private val model: AppModel) {
 
         // Kite's route sits above the road names (they would cut across the line) and under the
         // road numbers and town names.
-        val aboveNames = if (style.getLayer("highway-shield-non-us") != null) "highway-shield-non-us" else labels
+        val aboveNames = listOf("highway-shield-non-us", "highway_shield_interstate", "highway_shield_other")
+            .firstOrNull { style.getLayer(it) != null } ?: labels
         fun insertRoute(l: Layer) { if (aboveNames != null) style.addLayerBelow(l, aboveNames) else style.addLayer(l) }
         src("vela-route-flow", metrics = true)
         val done = line("vela-route-done", "vela-route-done", c(if (dark) 0x3F4A63 else 0xB5BCC9), 12f)
@@ -424,14 +448,14 @@ class KiteMap(private val model: AppModel) {
         val ride = line("vela-transit-ride", "vela-transit", c(0x1F6FEB), 7f).withProperties(lineColor(toColor(get("color"))))
         ride.setFilter(eq(get("walk"), literal(0)))
         listOf(walk, rideEdge, ride).forEach { insert(it) }
-        for ((level, col) in listOf(1 to 0xF59E0BL, 2 to 0xEF4444L, 3 to 0xB91C1CL)) {
-            val l = line("vela-route-traffic-$level", "vela-route-traffic", c(col), 10f)
+        trafficColors.forEachIndexed { level, col ->
+            val l = line("vela-route-traffic-$level", "vela-route-traffic", c(col), 10f).withProperties(lineBlur(0f))
             l.setFilter(eq(get("level"), literal(level)))
             insertRoute(l)
         }
-        // Just ahead of the car: the traffic colours with soft ends.
+        // Just ahead of the car: crisp traffic colours with no blur halo.
         val nothing = lineGradient(interpolate(linear(), lineProgress(), stop(0, color(c(0xD8FFF7, 0f))), stop(1, color(c(0xD8FFF7, 0f)))))
-        insertRoute(LineLayer("vela-route-near", "vela-route-flow").withProperties(lineWidth(17f), lineJoin(Property.LINE_JOIN_ROUND), nothing, visibility(Property.NONE)))
+        insertRoute(LineLayer("vela-route-near", "vela-route-flow").withProperties(lineWidth(17f), lineBlur(0f), lineJoin(Property.LINE_JOIN_ROUND), nothing, visibility(Property.NONE)))
         // Small arrows printed along the line, pointing the way you go. They don't move.
         insertRoute(SymbolLayer("vela-route-arrows", "vela-route").withProperties(
             symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), symbolSpacing(70f), iconImage("route-arrow"), iconRotate(90f),
@@ -664,9 +688,10 @@ class KiteMap(private val model: AppModel) {
             style.getLayer("vela-route-edge")?.setProperties(lineWidth(if (navigating) 29f else 18f))
             // The little arrows are for driving; on the route choice screen the line stays plain.
             visible(style, "vela-route-arrows", navigating)
-            for (level in 1..3) style.getLayer("vela-route-traffic-$level")?.setProperties(lineWidth(w))
+            for (level in 0..3) style.getLayer("vela-route-traffic-$level")?.setProperties(lineWidth(w), lineBlur(0f))
         }
         visible(style, "building", !s.satellite && !driving)
+        visible(style, "building-2d", !s.satellite && !driving)
         visible(style, "building-3d", !s.satellite)
         renderResults(style)
         renderRoutes(style)
@@ -1038,7 +1063,7 @@ class KiteMap(private val model: AppModel) {
 
     /** The route line growing from its start to its end; its edge, rim and traffic colours fade in once it's there. */
     private fun drawRoute(style: Style) {
-        val extras = listOf("vela-route-edge", "vela-route-rim", "vela-route-traffic-1", "vela-route-traffic-2", "vela-route-traffic-3")
+        val extras = listOf("vela-route-edge", "vela-route-rim", "vela-route-traffic-0", "vela-route-traffic-1", "vela-route-traffic-2", "vela-route-traffic-3")
         fun paint(upTo: Float) {
             val line = style.getLayer("vela-route-line") ?: return
             if (upTo >= 0.97f) {
@@ -1079,7 +1104,7 @@ class KiteMap(private val model: AppModel) {
      */
     private fun paintNearTraffic(style: Style, spans: List<Triple<Double, Double, Int>>) {
         val reach = flowLen
-        val segs = spans.filter { it.third >= 1 }.map { Triple(max(it.first, 0.0), min(it.second, reach), jamColors[min(it.third, 3) - 1]) }
+        val segs = spans.filter { it.third >= 0 }.map { Triple(max(it.first, 0.0), min(it.second, reach), trafficColors[it.third.coerceIn(0, 3)]) }
             .filter { it.second - it.first > 1 }.sortedBy { it.first }
         val on = reach > 0 && segs.isNotEmpty()
         visible(style, "vela-route-near", on)
@@ -1251,7 +1276,7 @@ class KiteMap(private val model: AppModel) {
             val a = max(s.startMeters, from + flowLen); val b = min(s.startMeters + s.lengthMeters, total)
             if (b <= a) return@mapNotNull null
             val piece = Geo.slice(r.polyline, a, b, cum)
-            if (piece.size >= 2) polyline(piece, mapOf("level" to min(s.level, 3))) else null
+            if (piece.size >= 2) polyline(piece, mapOf("level" to s.level.coerceIn(0, 3))) else null
         })
         // The turn: three chevrons on the new road, 16, 29 and 42 m past the corner (past the exit
         // of a roundabout), each a V pointing the way you go. Sized for the close driving view and
@@ -1491,7 +1516,7 @@ class KiteMap(private val model: AppModel) {
             model.visibleResults.mapNotNull { r -> m.toScreenLocation(r.location)?.let { r to hypot(it.x - tapPt.x, it.y - tapPt.y) } }
                 .filter { it.second < 26f }.minByOrNull { it.second }?.let { model.select(it.first); return true }
         }
-        m.at(box, "poi_r1", "poi_r7", "poi_r20", "poi_transit", "airport").firstOrNull()?.let { poi ->
+        m.at(box, "poi_label", "poi_r1", "poi_r7", "poi_r20", "poi_transit", "airport").firstOrNull()?.let { poi ->
             val name = str(poi, "name:en") ?: str(poi, "name")
             if (name != null) {
                 model.resolveTapped(name, poi.point ?: at)
